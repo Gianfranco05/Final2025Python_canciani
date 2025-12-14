@@ -32,7 +32,7 @@ class ProductModel(BaseModel):
 
     name = Column(String, index=True)
     price = Column(Float, index=True)
-    stock = Column(Integer, default=0, nullable=False, index=True)  # ✅ Added index
+    stock = Column(Integer, default=0, nullable=False, index=True)
     category_id = Column(Integer, ForeignKey('categories.id_key'), index=True)
 
     category = relationship(
@@ -46,9 +46,11 @@ class ProductModel(BaseModel):
         cascade='all, delete-orphan',
         lazy='select',
     )
+    
+    # CORREGIDO: Se eliminó cascade='all, delete-orphan'
+    # Esto evita que al borrar un producto se borre su historial de ventas.
     order_details = relationship(
         'OrderDetailModel',
         back_populates='product',
-        cascade='all, delete-orphan',
         lazy='select',
     )

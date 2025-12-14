@@ -2,6 +2,7 @@
 import logging
 from typing import List, Optional
 from sqlalchemy.orm import Session
+from sqlalchemy.exc import IntegrityError
 
 from models.product import ProductModel
 from repositories.product_repository import ProductRepository
@@ -10,7 +11,7 @@ from services.base_service_impl import BaseServiceImpl
 from services.cache_service import cache_service
 from utils.logging_utils import get_sanitized_logger
 
-logger = get_sanitized_logger(__name__)  # P11: Sanitized logging
+logger = get_sanitized_logger(__name__)
 
 
 class ProductService(BaseServiceImpl):
@@ -86,12 +87,18 @@ class ProductService(BaseServiceImpl):
         """
         Create new product and invalidate list cache
         """
-        product = super().save(schema)
-
-        # Invalidate list cache (all paginated lists)
-        self._invalidate_list_cache()
-
-        return product
+        try:
+            product = super().save(schema)
+            # Invalidate list cache (all paginated lists)
+            self._invalidate_list_cache()
+            return product
+        except IntegrityError as e:
+            logger.error(f"Integrity error creating product: {e}")
+            # Esto captura casos como category_id inexistente
+            raise ValueError(f"Error creating product: Invalid reference (e.g., Category ID does not exist). Details: {str(e.orig)}")
+        except Exception as e:
+            logger.error(f"Error creating product: {e}")
+            raise
 
     def update(self, id_key: int, schema: ProductSchema) -> ProductSchema:
         """
@@ -121,6 +128,10 @@ class ProductService(BaseServiceImpl):
 
             logger.info(f"Product {id_key} updated and cache invalidated successfully")
             return product
+
+        except IntegrityError as e:
+            logger.error(f"Integrity error updating product {id_key}: {e}")
+            raise ValueError(f"Error updating product: Invalid reference. Details: {str(e.orig)}")
 
         except Exception as e:
             # If update fails, cache remains consistent (no invalidation)

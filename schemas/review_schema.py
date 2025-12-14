@@ -1,11 +1,9 @@
-from typing import Optional, TYPE_CHECKING
+from typing import Optional
 from pydantic import Field
 
 from schemas.base_schema import BaseSchema
 
-if TYPE_CHECKING:
-    from schemas.product_schema import ProductSchema
-
+# NOTA: Se eliminó la importación de ProductSchema para evitar referencias circulares
 
 class ReviewSchema(BaseSchema):
     """Product review schema with validation"""
@@ -29,4 +27,5 @@ class ReviewSchema(BaseSchema):
         description="Product ID reference (required)"
     )
 
-    product: Optional['ProductSchema'] = None
+    # CORRECCIÓN: Eliminamos el campo 'product' aquí.
+    # Esto evita el bucle infinito: Producto -> Reviews -> Producto -> Reviews...
