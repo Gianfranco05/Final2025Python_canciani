@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { ShoppingCart, User, Package, Home } from 'lucide-react';
+import { ShoppingCart, User, Package, Home, Settings } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 
 export function Navbar() {
@@ -25,6 +25,10 @@ export function Navbar() {
             </div>
           </div>
           <div className="flex items-center space-x-4">
+             <Link to="/admin" className="hidden md:flex items-center text-gray-700 hover:text-indigo-600 text-sm font-medium px-3 py-1 rounded hover:bg-gray-100 transition-colors">
+                <Settings className="w-4 h-4 mr-1" />
+                Admin Panel
+             </Link>
              <Link to="/profile" className="text-gray-500 hover:text-indigo-600 p-2">
                 <User className="h-6 w-6" />
              </Link>
