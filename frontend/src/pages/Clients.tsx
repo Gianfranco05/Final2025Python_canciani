@@ -70,7 +70,7 @@ export function Clients() {
 
     const onSubmit = (data: Client) => {
         if (editingItem) {
-            updateMutation.mutate({ id: editingItem.id, data });
+            updateMutation.mutate({ id: editingItem.id_key, data });
         } else {
             createMutation.mutate(data);
         }
@@ -78,12 +78,12 @@ export function Clients() {
 
     const handleDelete = (item: Client) => {
         if (window.confirm('Are you sure you want to delete this client?')) {
-            deleteMutation.mutate(item.id);
+            deleteMutation.mutate(item.id_key);
         }
     };
 
     const columns = [
-        { header: 'ID', accessorKey: 'id' as keyof Client },
+        { header: 'ID', accessorKey: 'id_key' as keyof Client },
         { header: 'Name', accessorKey: 'name' as keyof Client },
         { header: 'Lastname', accessorKey: 'lastname' as keyof Client },
         { header: 'Email', accessorKey: 'email' as keyof Client },

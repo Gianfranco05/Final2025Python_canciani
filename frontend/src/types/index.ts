@@ -20,7 +20,8 @@ export enum PaymentType {
 }
 
 export interface BaseEntity {
-  id: number;
+  id_key: number;
+  id?: number;
   created_at?: string;
   updated_at?: string;
 }

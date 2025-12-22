@@ -1,333 +1,355 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { clientService, orderService, addressService, billService } from '../../api/services';
-import { FormField } from '../../components/FormField';
 import { useForm, FormProvider } from 'react-hook-form';
-import { Package, Clock, DollarSign, User, MapPin, FileText, Edit, Trash2, Plus, Save, X } from 'lucide-react';
 import { toast } from 'sonner';
-import type { Address, Client } from '../../types';
+import { clientService, addressService, orderService, billService } from '../../api/services';
+import type { Client, Address } from '../../types';
+import { FormField } from '../../components/FormField';
+import { User, MapPin, Package, CreditCard, Plus, Edit, Trash2 } from 'lucide-react';
+import { Modal } from '../../components/Modal';
 
 export function Profile() {
-    const [userEmail, setUserEmail] = useState<string | null>(null);
-    const [activeTab, setActiveTab] = useState<'overview' | 'edit' | 'addresses' | 'bills'>('overview');
-    const methods = useForm();
+    const [selectedClientId, setSelectedClientId] = useState<number | null>(null);
+    const [view, setView] = useState<'details' | 'addresses' | 'orders' | 'bills'>('details');
+    const [editingAddress, setEditingAddress] = useState<Address | null>(null);
+    const [isAddressModalOpen, setIsAddressModalOpen] = useState(false);
+
     const queryClient = useQueryClient();
+    const addressMethods = useForm<Address>();
 
-    // Auth / Search
-    const onSearch = (data: any) => {
-        setUserEmail(data.email);
-    };
+    // 1. Fetch Clients to simulate "Login" (Select a user)
+    const { data: clients = [], isLoading: isLoadingClients } = useQuery({
+        queryKey: ['clients'],
+        queryFn: () => clientService.getAll()
+    });
 
-    // --- QUERIES ---
-    const { data: client, isLoading: loadingClient } = useQuery({
-        queryKey: ['client', userEmail],
-        queryFn: async () => {
-             const all = await clientService.getAll();
-             return all.find((c: any) => c.email === userEmail);
-        },
-        enabled: !!userEmail
+    const client = clients.find(c => (c.id_key || c.id) === selectedClientId);
+
+    // 2. Fetch related data
+    const { data: addresses = [] } = useQuery({
+        queryKey: ['addresses'],
+        queryFn: () => addressService.getAll(),
+        enabled: !!selectedClientId
     });
 
     const { data: orders = [] } = useQuery({
-        queryKey: ['orders', client?.id],
-        queryFn: async () => {
-             const all = await orderService.getAll();
-             return all.filter((o: any) => o.client_id === client?.id);
-        },
-        enabled: !!client
-    });
-
-    const { data: addresses = [] } = useQuery({
-        queryKey: ['addresses', client?.id],
-        queryFn: async () => {
-            const all = await addressService.getAll();
-            return all.filter((a: any) => a.client_id === client?.id);
-        },
-        enabled: !!client
+        queryKey: ['orders'],
+        queryFn: () => orderService.getAll(),
+        enabled: !!selectedClientId
     });
 
     const { data: bills = [] } = useQuery({
-        queryKey: ['bills', client?.id],
-        queryFn: async () => {
-            const all = await billService.getAll();
-            return all.filter((b: any) => b.client_id === client?.id);
-        },
-        enabled: !!client
+        queryKey: ['bills'],
+        queryFn: () => billService.getAll(),
+        enabled: !!selectedClientId
     });
 
-    // --- MUTATIONS ---
-    const updateClientMutation = useMutation({
-        mutationFn: (data: Partial<Client>) => clientService.update(client!.id, data),
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['client', userEmail] });
-            toast.success('Profile updated successfully');
-            setActiveTab('overview');
-        },
-        onError: () => toast.error('Failed to update profile')
-    });
-
+    // Address Mutations
     const createAddressMutation = useMutation({
-        mutationFn: (data: any) => addressService.create({ ...data, client_id: client!.id }),
+        mutationFn: addressService.create,
         onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['addresses', client?.id] });
+            queryClient.invalidateQueries({ queryKey: ['addresses'] });
             toast.success('Address added');
-            setEditingAddress(null);
-        },
-        onError: () => toast.error('Failed to add address')
+            setIsAddressModalOpen(false);
+        }
     });
 
     const updateAddressMutation = useMutation({
-        mutationFn: ({ id, data }: { id: number, data: any }) => addressService.update(id, data),
+        mutationFn: ({ id, data }: { id: number; data: Partial<Address> }) => addressService.update(id, data),
         onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['addresses', client?.id] });
+            queryClient.invalidateQueries({ queryKey: ['addresses'] });
             toast.success('Address updated');
-            setEditingAddress(null);
-        },
-        onError: () => toast.error('Failed to update address')
+            setIsAddressModalOpen(false);
+        }
     });
 
     const deleteAddressMutation = useMutation({
-        mutationFn: (id: number) => addressService.delete(id),
+        mutationFn: addressService.delete,
         onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['addresses', client?.id] });
+            queryClient.invalidateQueries({ queryKey: ['addresses'] });
             toast.success('Address deleted');
-        },
-        onError: () => toast.error('Failed to delete address')
+        }
+    });
+
+    // Client Update Mutation
+    const updateClientMutation = useMutation({
+        mutationFn: ({ id, data }: { id: number; data: Partial<Client> }) => clientService.update(id, data),
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['clients'] });
+            toast.success('Profile updated');
+        }
     });
 
 
-    // --- FORMS & STATE ---
-    const [editingAddress, setEditingAddress] = useState<number | 'new' | null>(null);
+    const handleAddressSubmit = (data: Address) => {
+        if (!selectedClientId) return;
+        data.client_id = selectedClientId;
 
-    if (!userEmail || !client) {
+        if (editingAddress) {
+            updateAddressMutation.mutate({ id: editingAddress.id_key || editingAddress.id || 0, data });
+        } else {
+            createAddressMutation.mutate(data);
+        }
+    };
+
+    const handleClientUpdate = (data: Partial<Client>) => {
+        if (!client) return;
+        updateClientMutation.mutate({ id: client.id_key || client.id || 0, data });
+    };
+
+    // Filter data for selected client
+    const myAddresses = addresses.filter(a => a.client_id === selectedClientId);
+    const myOrders = orders.filter(o => o.client_id === selectedClientId);
+    const myBills = bills.filter(b => b.client_id === selectedClientId);
+
+    if (isLoadingClients) return <div>Loading...</div>;
+
+    if (!selectedClientId) {
         return (
-            <div className="max-w-md mx-auto bg-white p-8 rounded-lg shadow mt-10">
-                <h2 className="text-2xl font-bold mb-6 text-center">Access Your Profile</h2>
-                <FormProvider {...methods}>
-                    <form onSubmit={methods.handleSubmit(onSearch)}>
-                        <FormField
-                            name="email"
-                            label="Enter your email"
-                            type="email"
-                            rules={{ required: true }}
-                        />
-                        <button type="submit" className="w-full bg-indigo-600 text-white py-2 rounded mt-2 cursor-pointer">
-                            Find My Profile
+            <div className="max-w-md mx-auto py-12 text-center">
+                <h2 className="text-2xl font-bold mb-6">Select a Profile</h2>
+                <p className="text-gray-500 mb-6">Simulating login by selecting a client from the database.</p>
+                <div className="space-y-2">
+                    {clients.map(c => (
+                        <button
+                            key={c.id_key || c.id}
+                            onClick={() => setSelectedClientId(c.id_key || c.id || null)}
+                            className="w-full p-4 text-left border rounded-lg hover:bg-gray-50 flex justify-between items-center group cursor-pointer"
+                        >
+                            <span className="font-medium text-gray-900">{c.name} {c.lastname}</span>
+                            <span className="text-sm text-gray-500 group-hover:text-indigo-600">Select &rarr;</span>
                         </button>
-                    </form>
-                </FormProvider>
-                {userEmail && !loadingClient && !client && (
-                    <p className="text-red-500 mt-4 text-center">User not found.</p>
-                )}
+                    ))}
+                    {clients.length === 0 && (
+                        <p>No clients found. Go to Admin Panel or Checkout to create one.</p>
+                    )}
+                </div>
             </div>
         );
     }
 
     return (
-        <div className="max-w-6xl mx-auto flex flex-col md:flex-row gap-6">
-            {/* Sidebar Navigation */}
-            <div className="w-full md:w-64 flex-shrink-0">
-                <div className="bg-white shadow rounded-lg p-6 mb-6">
-                     <div className="flex flex-col items-center">
-                        <div className="h-20 w-20 bg-indigo-100 rounded-full flex items-center justify-center text-indigo-600 text-3xl font-bold mb-4">
-                            {client.name.charAt(0)}{client.lastname.charAt(0)}
-                        </div>
-                        <h2 className="text-lg font-bold text-gray-900">{client.name} {client.lastname}</h2>
-                        <p className="text-sm text-gray-500">{client.email}</p>
-                     </div>
+        <div className="max-w-5xl mx-auto py-8 px-4 sm:px-6 lg:px-8">
+            <div className="md:grid md:grid-cols-12 md:gap-6">
+                {/* Sidebar */}
+                <div className="md:col-span-3">
+                    <nav className="space-y-1">
+                         <button
+                            onClick={() => setView('details')}
+                            className={`w-full flex items-center px-3 py-2 text-sm font-medium rounded-md cursor-pointer ${
+                                view === 'details' ? 'bg-indigo-50 text-indigo-700' : 'text-gray-900 hover:bg-gray-50'
+                            }`}
+                        >
+                            <User className="flex-shrink-0 -ml-1 mr-3 h-6 w-6 text-gray-400" />
+                            <span className="truncate">My Details</span>
+                        </button>
+                        <button
+                            onClick={() => setView('addresses')}
+                            className={`w-full flex items-center px-3 py-2 text-sm font-medium rounded-md cursor-pointer ${
+                                view === 'addresses' ? 'bg-indigo-50 text-indigo-700' : 'text-gray-900 hover:bg-gray-50'
+                            }`}
+                        >
+                            <MapPin className="flex-shrink-0 -ml-1 mr-3 h-6 w-6 text-gray-400" />
+                            <span className="truncate">Addresses</span>
+                        </button>
+                         <button
+                            onClick={() => setView('orders')}
+                            className={`w-full flex items-center px-3 py-2 text-sm font-medium rounded-md cursor-pointer ${
+                                view === 'orders' ? 'bg-indigo-50 text-indigo-700' : 'text-gray-900 hover:bg-gray-50'
+                            }`}
+                        >
+                            <Package className="flex-shrink-0 -ml-1 mr-3 h-6 w-6 text-gray-400" />
+                            <span className="truncate">Order History</span>
+                        </button>
+                        <button
+                            onClick={() => setView('bills')}
+                            className={`w-full flex items-center px-3 py-2 text-sm font-medium rounded-md cursor-pointer ${
+                                view === 'bills' ? 'bg-indigo-50 text-indigo-700' : 'text-gray-900 hover:bg-gray-50'
+                            }`}
+                        >
+                            <CreditCard className="flex-shrink-0 -ml-1 mr-3 h-6 w-6 text-gray-400" />
+                            <span className="truncate">Bills</span>
+                        </button>
+                        <button
+                            onClick={() => setSelectedClientId(null)}
+                            className="w-full flex items-center px-3 py-2 text-sm font-medium text-red-600 rounded-md hover:bg-red-50 cursor-pointer mt-8"
+                        >
+                            Sign Out
+                        </button>
+                    </nav>
                 </div>
-                <nav className="space-y-1">
-                    <button
-                        onClick={() => setActiveTab('overview')}
-                        className={`w-full flex items-center px-4 py-3 text-sm font-medium rounded-md ${activeTab === 'overview' ? 'bg-indigo-50 text-indigo-700' : 'text-gray-900 hover:bg-gray-50'}`}
-                    >
-                        <Package className="mr-3 h-5 w-5" /> Orders
-                    </button>
-                    <button
-                        onClick={() => setActiveTab('edit')}
-                        className={`w-full flex items-center px-4 py-3 text-sm font-medium rounded-md ${activeTab === 'edit' ? 'bg-indigo-50 text-indigo-700' : 'text-gray-900 hover:bg-gray-50'}`}
-                    >
-                        <User className="mr-3 h-5 w-5" /> Edit Profile
-                    </button>
-                    <button
-                        onClick={() => setActiveTab('addresses')}
-                        className={`w-full flex items-center px-4 py-3 text-sm font-medium rounded-md ${activeTab === 'addresses' ? 'bg-indigo-50 text-indigo-700' : 'text-gray-900 hover:bg-gray-50'}`}
-                    >
-                        <MapPin className="mr-3 h-5 w-5" /> Addresses
-                    </button>
-                    <button
-                        onClick={() => setActiveTab('bills')}
-                        className={`w-full flex items-center px-4 py-3 text-sm font-medium rounded-md ${activeTab === 'bills' ? 'bg-indigo-50 text-indigo-700' : 'text-gray-900 hover:bg-gray-50'}`}
-                    >
-                        <FileText className="mr-3 h-5 w-5" /> Bills
-                    </button>
-                </nav>
+
+                {/* Content */}
+                <div className="mt-5 md:mt-0 md:col-span-9">
+                    {view === 'details' && client && (
+                        <div className="bg-white shadow sm:rounded-lg">
+                            <div className="px-4 py-5 sm:p-6">
+                                <h3 className="text-lg leading-6 font-medium text-gray-900">Personal Information</h3>
+                                <div className="mt-5">
+                                    <ClientForm client={client} onSubmit={handleClientUpdate} />
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    {view === 'addresses' && (
+                        <div className="space-y-4">
+                            <div className="flex justify-between items-center">
+                                <h3 className="text-lg leading-6 font-medium text-gray-900">My Addresses</h3>
+                                <button
+                                    onClick={() => { setEditingAddress(null); addressMethods.reset({street: '', number: '', city: ''}); setIsAddressModalOpen(true); }}
+                                    className="inline-flex items-center px-3 py-2 border border-transparent text-sm leading-4 font-medium rounded-md shadow-sm text-white bg-indigo-600 hover:bg-indigo-700 cursor-pointer"
+                                >
+                                    <Plus className="h-4 w-4 mr-1" /> Add New
+                                </button>
+                            </div>
+                            <ul className="grid grid-cols-1 gap-6 sm:grid-cols-2">
+                                {myAddresses.map(address => (
+                                    <li key={address.id_key || address.id} className="col-span-1 bg-white rounded-lg shadow divide-y divide-gray-200">
+                                        <div className="w-full p-6 flex items-center justify-between space-x-6">
+                                            <div className="flex-1 truncate">
+                                                <div className="flex items-center space-x-3">
+                                                    <h3 className="text-gray-900 text-sm font-medium truncate">{address.street} {address.number}</h3>
+                                                </div>
+                                                <p className="mt-1 text-gray-500 text-sm truncate">{address.city}</p>
+                                            </div>
+                                            <div className="flex-shrink-0 flex flex-col space-y-2">
+                                                 <button
+                                                    onClick={() => { setEditingAddress(address); addressMethods.reset(address); setIsAddressModalOpen(true); }}
+                                                    className="bg-gray-100 rounded-full p-2 hover:bg-gray-200 cursor-pointer text-indigo-600"
+                                                 >
+                                                     <Edit className="w-4 h-4" />
+                                                 </button>
+                                                 <button
+                                                    onClick={() => { if(window.confirm('Delete?')) deleteAddressMutation.mutate(address.id_key || address.id || 0) }}
+                                                    className="bg-gray-100 rounded-full p-2 hover:bg-gray-200 cursor-pointer text-red-600"
+                                                 >
+                                                     <Trash2 className="w-4 h-4" />
+                                                 </button>
+                                            </div>
+                                        </div>
+                                    </li>
+                                ))}
+                            </ul>
+                        </div>
+                    )}
+
+                    {view === 'orders' && (
+                        <div className="bg-white shadow overflow-hidden sm:rounded-md">
+                            <ul className="divide-y divide-gray-200">
+                                {myOrders.map(order => (
+                                    <li key={order.id_key || order.id}>
+                                        <div className="px-4 py-4 sm:px-6">
+                                            <div className="flex items-center justify-between">
+                                                <p className="text-sm font-medium text-indigo-600 truncate">Order #{order.id_key || order.id}</p>
+                                                <div className="ml-2 flex-shrink-0 flex">
+                                                    <p className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">
+                                                        {['PENDING', 'IN PROGRESS', 'DELIVERED', 'CANCELED'][order.status - 1]}
+                                                    </p>
+                                                </div>
+                                            </div>
+                                            <div className="mt-2 sm:flex sm:justify-between">
+                                                <div className="sm:flex">
+                                                    <p className="flex items-center text-sm text-gray-500">
+                                                        Total: ${order.total}
+                                                    </p>
+                                                </div>
+                                                <div className="mt-2 flex items-center text-sm text-gray-500 sm:mt-0">
+                                                    <p>
+                                                        Placed on <time dateTime={order.date}>{new Date(order.date).toLocaleDateString()}</time>
+                                                    </p>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </li>
+                                ))}
+                                {myOrders.length === 0 && <p className="p-4 text-gray-500">No orders found.</p>}
+                            </ul>
+                        </div>
+                    )}
+
+                    {view === 'bills' && (
+                         <div className="bg-white shadow overflow-hidden sm:rounded-md">
+                         <ul className="divide-y divide-gray-200">
+                             {myBills.map(bill => (
+                                 <li key={bill.id_key || bill.id}>
+                                     <div className="px-4 py-4 sm:px-6">
+                                         <div className="flex items-center justify-between">
+                                             <p className="text-sm font-medium text-indigo-600 truncate">{bill.bill_number}</p>
+                                             <p className="text-sm text-gray-500">${bill.total}</p>
+                                         </div>
+                                         <div className="mt-2">
+                                             <p className="text-sm text-gray-500">
+                                                Date: {new Date(bill.date).toLocaleDateString()}
+                                             </p>
+                                         </div>
+                                     </div>
+                                 </li>
+                             ))}
+                             {myBills.length === 0 && <p className="p-4 text-gray-500">No bills found.</p>}
+                         </ul>
+                     </div>
+                    )}
+                </div>
             </div>
 
-            {/* Content Area */}
-            <div className="flex-1">
-                {/* OVERVIEW / ORDERS */}
-                {activeTab === 'overview' && (
-                    <div className="space-y-4">
-                        <h2 className="text-xl font-bold text-gray-900 mb-4">Order History</h2>
-                        {orders.length === 0 ? (
-                            <div className="bg-white p-8 rounded-lg shadow text-center text-gray-500">No orders found.</div>
-                        ) : (
-                            orders.map((order: any) => (
-                                <div key={order.id} className="bg-white border border-gray-200 rounded-lg p-6 hover:shadow-md transition-shadow">
-                                    <div className="flex justify-between items-start">
-                                        <div>
-                                            <h3 className="text-lg font-medium text-indigo-600">Order #{order.id}</h3>
-                                            <div className="flex items-center text-sm text-gray-500 mt-1">
-                                                <Clock className="w-4 h-4 mr-1" />
-                                                {new Date(order.date).toLocaleDateString()}
-                                            </div>
-                                        </div>
-                                        <div className="text-right">
-                                             <div className="text-lg font-bold text-gray-900 flex items-center justify-end">
-                                                <DollarSign className="w-4 h-4" />
-                                                {order.total.toFixed(2)}
-                                            </div>
-                                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800 mt-1">
-                                                {order.status}
-                                            </span>
-                                        </div>
-                                    </div>
-                                </div>
-                            ))
-                        )}
-                    </div>
-                )}
-
-                {/* EDIT PROFILE */}
-                {activeTab === 'edit' && (
-                    <div className="bg-white shadow rounded-lg p-6">
-                        <h2 className="text-xl font-bold text-gray-900 mb-6">Edit Profile</h2>
-                        <ProfileEditForm client={client} onSubmit={(data) => updateClientMutation.mutate(data)} />
-                    </div>
-                )}
-
-                {/* ADDRESSES */}
-                {activeTab === 'addresses' && (
-                    <div className="space-y-4">
-                         <div className="flex justify-between items-center mb-4">
-                            <h2 className="text-xl font-bold text-gray-900">My Addresses</h2>
+            <Modal
+                isOpen={isAddressModalOpen}
+                onClose={() => setIsAddressModalOpen(false)}
+                title={editingAddress ? "Edit Address" : "Add New Address"}
+            >
+                <FormProvider {...addressMethods}>
+                    <form onSubmit={addressMethods.handleSubmit(handleAddressSubmit)}>
+                        <FormField name="street" label="Street" rules={{ required: true }} />
+                        <FormField name="number" label="Number" rules={{ required: true }} />
+                        <FormField name="city" label="City" rules={{ required: true }} />
+                        <div className="mt-4 flex justify-end space-x-2">
                             <button
-                                onClick={() => setEditingAddress('new')}
-                                className="inline-flex items-center px-3 py-2 border border-transparent text-sm leading-4 font-medium rounded-md text-white bg-indigo-600 hover:bg-indigo-700 cursor-pointer"
+                                type="button"
+                                onClick={() => setIsAddressModalOpen(false)}
+                                className="bg-white py-2 px-4 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 hover:bg-gray-50 cursor-pointer"
                             >
-                                <Plus className="h-4 w-4 mr-1" /> Add New
+                                Cancel
+                            </button>
+                            <button
+                                type="submit"
+                                className="inline-flex justify-center py-2 px-4 border border-transparent shadow-sm text-sm font-medium rounded-md text-white bg-indigo-600 hover:bg-indigo-700 cursor-pointer"
+                            >
+                                Save
                             </button>
                         </div>
-
-                        {editingAddress === 'new' && (
-                            <div className="bg-white shadow rounded-lg p-6 mb-6 border-l-4 border-indigo-500">
-                                <h3 className="text-lg font-medium mb-4">New Address</h3>
-                                <AddressForm
-                                    onSubmit={(data) => createAddressMutation.mutate(data)}
-                                    onCancel={() => setEditingAddress(null)}
-                                />
-                            </div>
-                        )}
-
-                        <div className="grid grid-cols-1 gap-4">
-                            {addresses.map((addr: Address) => (
-                                <div key={addr.id} className="bg-white shadow rounded-lg p-6 relative">
-                                    {editingAddress === addr.id ? (
-                                        <AddressForm
-                                            initialData={addr}
-                                            onSubmit={(data) => updateAddressMutation.mutate({ id: addr.id, data })}
-                                            onCancel={() => setEditingAddress(null)}
-                                        />
-                                    ) : (
-                                        <>
-                                            <div className="pr-10">
-                                                <h4 className="text-lg font-medium text-gray-900">{addr.street} {addr.number}</h4>
-                                                <p className="text-gray-500">{addr.city}</p>
-                                            </div>
-                                            <div className="absolute top-6 right-6 flex space-x-2">
-                                                <button onClick={() => setEditingAddress(addr.id)} className="text-gray-400 hover:text-indigo-600 cursor-pointer">
-                                                    <Edit className="h-5 w-5" />
-                                                </button>
-                                                <button onClick={() => deleteAddressMutation.mutate(addr.id)} className="text-gray-400 hover:text-red-600 cursor-pointer">
-                                                    <Trash2 className="h-5 w-5" />
-                                                </button>
-                                            </div>
-                                        </>
-                                    )}
-                                </div>
-                            ))}
-                        </div>
-                    </div>
-                )}
-
-                {/* BILLS */}
-                {activeTab === 'bills' && (
-                    <div className="space-y-4">
-                        <h2 className="text-xl font-bold text-gray-900 mb-4">My Bills</h2>
-                        {bills.length === 0 ? (
-                            <div className="bg-white p-8 rounded-lg shadow text-center text-gray-500">No bills found.</div>
-                        ) : (
-                            bills.map((bill: any) => (
-                                <div key={bill.id} className="bg-white border border-gray-200 rounded-lg p-6">
-                                    <div className="flex justify-between items-center">
-                                        <div>
-                                            <h3 className="text-lg font-medium text-gray-900">Bill #{bill.bill_number}</h3>
-                                            <p className="text-sm text-gray-500">Date: {bill.date}</p>
-                                        </div>
-                                        <div className="text-right">
-                                            <p className="text-xl font-bold text-gray-900">${bill.total.toFixed(2)}</p>
-                                            <p className="text-sm text-gray-500">Payment: {bill.payment_type}</p>
-                                        </div>
-                                    </div>
-                                </div>
-                            ))
-                        )}
-                    </div>
-                )}
-            </div>
+                    </form>
+                </FormProvider>
+            </Modal>
         </div>
     );
 }
 
-// --- Sub-components for forms ---
-
-function ProfileEditForm({ client, onSubmit }: { client: Client, onSubmit: (data: any) => void }) {
-    const methods = useForm({ defaultValues: client });
+function ClientForm({ client, onSubmit }: { client: Client; onSubmit: (data: Partial<Client>) => void }) {
+    const methods = useForm<Client>({ defaultValues: client });
     return (
         <FormProvider {...methods}>
             <form onSubmit={methods.handleSubmit(onSubmit)} className="space-y-4">
-                <div className="grid grid-cols-2 gap-4">
-                    <FormField name="name" label="First Name" rules={{ required: true }} />
-                    <FormField name="lastname" label="Last Name" rules={{ required: true }} />
+                <div className="grid grid-cols-1 gap-y-6 gap-x-4 sm:grid-cols-6">
+                    <div className="sm:col-span-3">
+                        <FormField name="name" label="First Name" />
+                    </div>
+                    <div className="sm:col-span-3">
+                        <FormField name="lastname" label="Last Name" />
+                    </div>
+                    <div className="sm:col-span-4">
+                        <FormField name="email" label="Email" type="email" />
+                    </div>
+                    <div className="sm:col-span-3">
+                        <FormField name="telephone" label="Telephone" />
+                    </div>
                 </div>
-                <FormField name="telephone" label="Phone" />
                 <div className="flex justify-end">
-                    <button type="submit" className="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 cursor-pointer">
-                        <Save className="h-4 w-4 mr-2" /> Save Changes
-                    </button>
-                </div>
-            </form>
-        </FormProvider>
-    );
-}
-
-function AddressForm({ initialData, onSubmit, onCancel }: { initialData?: any, onSubmit: (data: any) => void, onCancel: () => void }) {
-    const methods = useForm({ defaultValues: initialData || {} });
-    return (
-         <FormProvider {...methods}>
-            <form onSubmit={methods.handleSubmit(onSubmit)} className="space-y-4">
-                <FormField name="street" label="Street" rules={{ required: true }} />
-                <div className="grid grid-cols-2 gap-4">
-                    <FormField name="number" label="Number" rules={{ required: true }} />
-                    <FormField name="city" label="City" rules={{ required: true }} />
-                </div>
-                <div className="flex justify-end space-x-3">
-                    <button type="button" onClick={onCancel} className="inline-flex items-center px-3 py-2 border border-gray-300 rounded-md text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 cursor-pointer">
-                        Cancel
-                    </button>
-                    <button type="submit" className="inline-flex items-center px-3 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 cursor-pointer">
-                        <Save className="h-4 w-4 mr-2" /> Save Address
+                    <button
+                        type="submit"
+                        className="ml-3 inline-flex justify-center py-2 px-4 border border-transparent shadow-sm text-sm font-medium rounded-md text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 cursor-pointer"
+                    >
+                        Save Details
                     </button>
                 </div>
             </form>

@@ -14,7 +14,7 @@ export class BaseService<T extends BaseEntity> {
   };
 
   getOne = async (id: number) => {
-    const response = await api.get<T>(`${this.endpoint}/${id}`);
+    const response = await api.get<T>(`${this.endpoint}${id}`);
     return response.data;
   };
 
@@ -24,11 +24,11 @@ export class BaseService<T extends BaseEntity> {
   };
 
   update = async (id: number, data: Partial<T>) => {
-    const response = await api.put<T>(`${this.endpoint}/${id}`, data);
+    const response = await api.put<T>(`${this.endpoint}${id}`, data);
     return response.data;
   };
 
   delete = async (id: number) => {
-    await api.delete(`${this.endpoint}/${id}`);
+    await api.delete(`${this.endpoint}${id}`);
   };
 }

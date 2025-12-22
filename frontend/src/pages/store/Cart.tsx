@@ -24,45 +24,48 @@ export function Cart() {
                 <h2 className="text-lg leading-6 font-medium text-gray-900">Shopping Cart</h2>
             </div>
             <ul className="divide-y divide-gray-200">
-                {items.map((item) => (
-                    <li key={item.id} className="px-4 py-4 sm:px-6 flex items-center justify-between">
-                        <div className="flex items-center flex-1">
-                             <div className="h-16 w-16 bg-gray-100 rounded-md flex items-center justify-center text-gray-400 font-bold text-xl">
-                                {item.name.charAt(0)}
-                            </div>
-                            <div className="ml-4 flex-1">
-                                <div className="flex justify-between">
-                                    <h3 className="text-sm font-medium text-indigo-600 truncate">
-                                        <Link to={`/shop/${item.id}`}>{item.name}</Link>
-                                    </h3>
-                                    <p className="ml-2 text-sm text-gray-500">${(item.price * item.quantity).toFixed(2)}</p>
+                {items.map((item) => {
+                    const itemId = item.id_key || item.id || 0;
+                    return (
+                        <li key={itemId} className="px-4 py-4 sm:px-6 flex items-center justify-between">
+                            <div className="flex items-center flex-1">
+                                <div className="h-16 w-16 bg-gray-100 rounded-md flex items-center justify-center text-gray-400 font-bold text-xl">
+                                    {item.name.charAt(0)}
                                 </div>
-                                <div className="mt-2 flex justify-between items-center">
-                                    <div className="flex items-center border border-gray-300 rounded-md">
-                                        <button
-                                            className="px-2 py-1 text-gray-600 hover:bg-gray-100"
-                                            onClick={() => updateQuantity(item.id, item.quantity - 1)}
-                                        >-</button>
-                                        <span className="px-2 py-1 text-sm font-medium text-gray-900 border-l border-r border-gray-300 min-w-[2rem] text-center">
-                                            {item.quantity}
-                                        </span>
-                                        <button
-                                            className="px-2 py-1 text-gray-600 hover:bg-gray-100"
-                                            onClick={() => updateQuantity(item.id, item.quantity + 1)}
-                                        >+</button>
+                                <div className="ml-4 flex-1">
+                                    <div className="flex justify-between">
+                                        <h3 className="text-sm font-medium text-indigo-600 truncate">
+                                            <Link to={`/shop/${itemId}`}>{item.name}</Link>
+                                        </h3>
+                                        <p className="ml-2 text-sm text-gray-500">${(item.price * item.quantity).toFixed(2)}</p>
                                     </div>
-                                    <button
-                                        onClick={() => removeFromCart(item.id)}
-                                        className="text-red-600 hover:text-red-900 p-2 cursor-pointer"
-                                        title="Remove"
-                                    >
-                                        <Trash2 className="w-4 h-4" />
-                                    </button>
+                                    <div className="mt-2 flex justify-between items-center">
+                                        <div className="flex items-center border border-gray-300 rounded-md">
+                                            <button
+                                                className="px-2 py-1 text-gray-600 hover:bg-gray-100"
+                                                onClick={() => updateQuantity(itemId, item.quantity - 1)}
+                                            >-</button>
+                                            <span className="px-2 py-1 text-sm font-medium text-gray-900 border-l border-r border-gray-300 min-w-[2rem] text-center">
+                                                {item.quantity}
+                                            </span>
+                                            <button
+                                                className="px-2 py-1 text-gray-600 hover:bg-gray-100"
+                                                onClick={() => updateQuantity(itemId, item.quantity + 1)}
+                                            >+</button>
+                                        </div>
+                                        <button
+                                            onClick={() => removeFromCart(itemId)}
+                                            className="text-red-600 hover:text-red-900 p-2 cursor-pointer"
+                                            title="Remove"
+                                        >
+                                            <Trash2 className="w-4 h-4" />
+                                        </button>
+                                    </div>
                                 </div>
                             </div>
-                        </div>
-                    </li>
-                ))}
+                        </li>
+                    );
+                })}
             </ul>
             <div className="bg-gray-50 px-4 py-5 sm:px-6">
                 <div className="flex justify-between text-base font-medium text-gray-900 mb-4">

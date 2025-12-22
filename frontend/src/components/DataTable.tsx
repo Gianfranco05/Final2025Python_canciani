@@ -1,6 +1,7 @@
 import React from 'react';
 import { Edit, Trash2, Plus } from 'lucide-react';
 import { cn } from '../lib/utils';
+import type { BaseEntity } from '../types';
 
 interface Column<T> {
   header: string;
@@ -17,7 +18,7 @@ interface DataTableProps<T> {
   onCreate?: () => void;
 }
 
-export function DataTable<T extends { id: number }>({
+export function DataTable<T extends BaseEntity>({
     data,
     columns,
     onEdit,
@@ -64,7 +65,7 @@ export function DataTable<T extends { id: number }>({
           </thead>
           <tbody className="bg-white divide-y divide-gray-200">
             {data.map((item) => (
-              <tr key={item.id} className="hover:bg-gray-50 transition-colors">
+              <tr key={item.id_key || item.id} className="hover:bg-gray-50 transition-colors">
                 {columns.map((col, idx) => (
                   <td key={idx} className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                     {typeof col.accessorKey === 'function'

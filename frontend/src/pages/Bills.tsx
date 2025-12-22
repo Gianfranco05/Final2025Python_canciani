@@ -57,14 +57,7 @@ export function Bills() {
 
     const openCreateModal = () => {
         setEditingItem(null);
-        reset({
-            bill_number: '',
-            discount: 0,
-            date: new Date().toISOString().split('T')[0],
-            total: 0,
-            payment_type: PaymentType.CASH,
-            client_id: undefined
-        });
+        reset({ bill_number: '', discount: 0, date: new Date().toISOString(), total: 0, payment_type: PaymentType.CASH, client_id: undefined });
         setIsModalOpen(true);
     };
 
@@ -82,12 +75,12 @@ export function Bills() {
 
     const onSubmit = (data: Bill) => {
         data.client_id = Number(data.client_id);
+        data.payment_type = Number(data.payment_type);
         data.total = Number(data.total);
         data.discount = Number(data.discount);
-        data.payment_type = Number(data.payment_type);
 
         if (editingItem) {
-            updateMutation.mutate({ id: editingItem.id, data });
+            updateMutation.mutate({ id: editingItem.id_key, data });
         } else {
             createMutation.mutate(data);
         }
@@ -95,21 +88,23 @@ export function Bills() {
 
     const handleDelete = (item: Bill) => {
         if (window.confirm('Are you sure you want to delete this bill?')) {
-            deleteMutation.mutate(item.id);
+            deleteMutation.mutate(item.id_key);
         }
     };
 
     const columns = [
-        { header: 'ID', accessorKey: 'id' as keyof Bill },
+        { header: 'ID', accessorKey: 'id_key' as keyof Bill },
         { header: 'Number', accessorKey: 'bill_number' as keyof Bill },
         { header: 'Date', accessorKey: 'date' as keyof Bill },
         { header: 'Total', accessorKey: 'total' as keyof Bill },
+        { header: 'Payment', accessorKey: 'payment_type' as keyof Bill },
         { header: 'Client ID', accessorKey: 'client_id' as keyof Bill },
     ];
 
     if (isLoadingBills || isLoadingClients) return <div>Loading...</div>;
 
-    const clientOptions = clients.map(c => ({ label: `${c.name} ${c.lastname}`, value: c.id }));
+    const clientOptions = clients.map(c => ({ label: `${c.name} ${c.lastname}`, value: c.id_key }));
+
     const paymentTypeOptions = [
         { label: 'CASH', value: PaymentType.CASH },
         { label: 'CARD', value: PaymentType.CARD },
@@ -141,13 +136,12 @@ export function Bills() {
                             label="Bill Number"
                             rules={{ required: 'Bill number is required' }}
                         />
-                         <FormField
+                        <FormField
                             name="date"
                             label="Date"
-                            type="date"
-                            rules={{ required: 'Date is required' }}
+                            type="datetime-local"
                         />
-                        <FormField
+                         <FormField
                             name="total"
                             label="Total"
                             type="number"
@@ -159,7 +153,7 @@ export function Bills() {
                             type="number"
                             rules={{ min: 0 }}
                         />
-                        <FormField
+                         <FormField
                             name="payment_type"
                             label="Payment Type"
                             type="select"

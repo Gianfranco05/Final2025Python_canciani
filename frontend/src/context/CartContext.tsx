@@ -28,10 +28,13 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   const addToCart = (product: Product, quantity = 1) => {
     setItems(current => {
-      const existing = current.find(item => item.id === product.id);
+      // Use id_key as primary, fallback to id if needed, or 0
+      const productId = product.id_key || product.id || 0;
+      const existing = current.find(item => (item.id_key || item.id || 0) === productId);
+
       if (existing) {
         return current.map(item =>
-          item.id === product.id
+          (item.id_key || item.id || 0) === productId
             ? { ...item, quantity: item.quantity + quantity }
             : item
         );
@@ -41,14 +44,14 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   };
 
   const removeFromCart = (productId: number) => {
-    setItems(current => current.filter(item => item.id !== productId));
+    setItems(current => current.filter(item => (item.id_key || item.id || 0) !== productId));
   };
 
   const updateQuantity = (productId: number, quantity: number) => {
     if (quantity < 1) return;
     setItems(current =>
       current.map(item =>
-        item.id === productId ? { ...item, quantity } : item
+        (item.id_key || item.id || 0) === productId ? { ...item, quantity } : item
       )
     );
   };

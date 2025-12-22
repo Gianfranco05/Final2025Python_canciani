@@ -75,8 +75,9 @@ export function Addresses() {
 
     const onSubmit = (data: Address) => {
         data.client_id = Number(data.client_id);
+
         if (editingItem) {
-            updateMutation.mutate({ id: editingItem.id, data });
+            updateMutation.mutate({ id: editingItem.id_key, data });
         } else {
             createMutation.mutate(data);
         }
@@ -84,12 +85,12 @@ export function Addresses() {
 
     const handleDelete = (item: Address) => {
         if (window.confirm('Are you sure you want to delete this address?')) {
-            deleteMutation.mutate(item.id);
+            deleteMutation.mutate(item.id_key);
         }
     };
 
     const columns = [
-        { header: 'ID', accessorKey: 'id' as keyof Address },
+        { header: 'ID', accessorKey: 'id_key' as keyof Address },
         { header: 'Street', accessorKey: 'street' as keyof Address },
         { header: 'Number', accessorKey: 'number' as keyof Address },
         { header: 'City', accessorKey: 'city' as keyof Address },
@@ -98,7 +99,7 @@ export function Addresses() {
 
     if (isLoadingAddresses || isLoadingClients) return <div>Loading...</div>;
 
-    const clientOptions = clients.map(c => ({ label: `${c.name} ${c.lastname}`, value: c.id }));
+    const clientOptions = clients.map(c => ({ label: `${c.name} ${c.lastname}`, value: c.id_key }));
 
     return (
         <div>
@@ -123,17 +124,17 @@ export function Addresses() {
                             label="Street"
                             rules={{ required: 'Street is required' }}
                         />
-                        <FormField
+                         <FormField
                             name="number"
                             label="Number"
                             rules={{ required: 'Number is required' }}
                         />
-                        <FormField
+                         <FormField
                             name="city"
                             label="City"
                             rules={{ required: 'City is required' }}
                         />
-                        <FormField
+                         <FormField
                             name="client_id"
                             label="Client"
                             type="select"

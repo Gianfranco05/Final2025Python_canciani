@@ -95,7 +95,7 @@ export function Orders() {
         data.status = Number(data.status);
 
         if (editingItem) {
-            updateMutation.mutate({ id: editingItem.id, data });
+            updateMutation.mutate({ id: editingItem.id_key, data });
         } else {
             createMutation.mutate(data);
         }
@@ -103,12 +103,12 @@ export function Orders() {
 
     const handleDelete = (item: Order) => {
         if (window.confirm('Are you sure you want to delete this order?')) {
-            deleteMutation.mutate(item.id);
+            deleteMutation.mutate(item.id_key);
         }
     };
 
     const columns = [
-        { header: 'ID', accessorKey: 'id' as keyof Order },
+        { header: 'ID', accessorKey: 'id_key' as keyof Order },
         { header: 'Date', accessorKey: 'date' as keyof Order },
         { header: 'Total', accessorKey: 'total' as keyof Order },
         { header: 'Status', accessorKey: 'status' as keyof Order },
@@ -117,7 +117,7 @@ export function Orders() {
             header: 'Items',
             accessorKey: (item: Order) => (
                 <Link
-                    to={`/orders/${item.id}/items`}
+                    to={`/orders/${item.id_key}/items`}
                     className="text-indigo-600 hover:text-indigo-900 flex items-center gap-1"
                 >
                     <Eye className="w-4 h-4" /> View Items
@@ -128,8 +128,8 @@ export function Orders() {
 
     if (isLoadingOrders || isLoadingClients || isLoadingBills) return <div>Loading...</div>;
 
-    const clientOptions = clients.map(c => ({ label: `${c.name} ${c.lastname}`, value: c.id }));
-    const billOptions = bills.map(b => ({ label: `Bill #${b.bill_number}`, value: b.id }));
+    const clientOptions = clients.map(c => ({ label: `${c.name} ${c.lastname}`, value: c.id_key }));
+    const billOptions = bills.map(b => ({ label: `Bill #${b.bill_number}`, value: b.id_key }));
 
     const deliveryMethodOptions = [
         { label: 'DRIVE THRU', value: DeliveryMethod.DRIVE_THRU },

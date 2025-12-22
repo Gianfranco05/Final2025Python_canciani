@@ -70,7 +70,7 @@ export function Categories() {
 
     const onSubmit = (data: Category) => {
         if (editingItem) {
-            updateMutation.mutate({ id: editingItem.id, data });
+            updateMutation.mutate({ id: editingItem.id_key, data });
         } else {
             createMutation.mutate(data);
         }
@@ -78,12 +78,12 @@ export function Categories() {
 
     const handleDelete = (item: Category) => {
         if (window.confirm('Are you sure you want to delete this category?')) {
-            deleteMutation.mutate(item.id);
+            deleteMutation.mutate(item.id_key);
         }
     };
 
     const columns = [
-        { header: 'ID', accessorKey: 'id' as keyof Category },
+        { header: 'ID', accessorKey: 'id_key' as keyof Category },
         { header: 'Name', accessorKey: 'name' as keyof Category },
     ];
 

@@ -80,7 +80,7 @@ export function Products() {
         data.category_id = Number(data.category_id);
 
         if (editingItem) {
-            updateMutation.mutate({ id: editingItem.id, data });
+            updateMutation.mutate({ id: editingItem.id_key, data });
         } else {
             createMutation.mutate(data);
         }
@@ -88,12 +88,12 @@ export function Products() {
 
     const handleDelete = (item: Product) => {
         if (window.confirm('Are you sure you want to delete this product?')) {
-            deleteMutation.mutate(item.id);
+            deleteMutation.mutate(item.id_key);
         }
     };
 
     const columns = [
-        { header: 'ID', accessorKey: 'id' as keyof Product },
+        { header: 'ID', accessorKey: 'id_key' as keyof Product },
         { header: 'Name', accessorKey: 'name' as keyof Product },
         { header: 'Price', accessorKey: 'price' as keyof Product },
         { header: 'Stock', accessorKey: 'stock' as keyof Product },
@@ -102,7 +102,7 @@ export function Products() {
 
     if (isLoadingProducts || isLoadingCategories) return <div>Loading...</div>;
 
-    const categoryOptions = categories.map(c => ({ label: c.name, value: c.id }));
+    const categoryOptions = categories.map(c => ({ label: c.name, value: c.id_key }));
 
     return (
         <div>

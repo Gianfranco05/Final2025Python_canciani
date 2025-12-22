@@ -78,7 +78,7 @@ export function Reviews() {
         data.rating = Number(data.rating);
 
         if (editingItem) {
-            updateMutation.mutate({ id: editingItem.id, data });
+            updateMutation.mutate({ id: editingItem.id_key, data });
         } else {
             createMutation.mutate(data);
         }
@@ -86,12 +86,12 @@ export function Reviews() {
 
     const handleDelete = (item: Review) => {
         if (window.confirm('Are you sure you want to delete this review?')) {
-            deleteMutation.mutate(item.id);
+            deleteMutation.mutate(item.id_key);
         }
     };
 
     const columns = [
-        { header: 'ID', accessorKey: 'id' as keyof Review },
+        { header: 'ID', accessorKey: 'id_key' as keyof Review },
         { header: 'Rating', accessorKey: 'rating' as keyof Review },
         { header: 'Comment', accessorKey: 'comment' as keyof Review },
         { header: 'Product ID', accessorKey: 'product_id' as keyof Review },
@@ -99,7 +99,7 @@ export function Reviews() {
 
     if (isLoadingReviews || isLoadingProducts) return <div>Loading...</div>;
 
-    const productOptions = products.map(p => ({ label: p.name, value: p.id }));
+    const productOptions = products.map(p => ({ label: p.name, value: p.id_key }));
 
     return (
         <div>
@@ -121,16 +121,15 @@ export function Reviews() {
                     <form onSubmit={handleSubmit(onSubmit)}>
                         <FormField
                             name="rating"
-                            label="Rating (1-5)"
+                            label="Rating"
                             type="number"
                             rules={{ required: 'Rating is required', min: 1, max: 5 }}
                         />
-                        <FormField
+                         <FormField
                             name="comment"
                             label="Comment"
-                            rules={{ minLength: 10, maxLength: 1000 }}
                         />
-                        <FormField
+                         <FormField
                             name="product_id"
                             label="Product"
                             type="select"

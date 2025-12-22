@@ -1,142 +1,208 @@
-import { useParams } from 'react-router-dom';
+import { useState } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { productService, reviewService } from '../../api/services';
-import { useCart } from '../../context/CartContext';
-import { ShoppingCart, Star } from 'lucide-react';
+import { useForm, FormProvider } from 'react-hook-form';
 import { toast } from 'sonner';
-import { useForm } from 'react-hook-form';
+import { productService, reviewService, categoryService } from '../../api/services';
+import { useCart } from '../../context/CartContext';
+import { Star, ShoppingCart, ArrowLeft } from 'lucide-react';
+import { FormField } from '../../components/FormField';
 import type { Review } from '../../types';
 
 export function ProductDetail() {
     const { id } = useParams<{ id: string }>();
+    const navigate = useNavigate();
     const { addToCart } = useCart();
     const queryClient = useQueryClient();
-    const { register, handleSubmit, reset } = useForm<Review>();
+    const [quantity, setQuantity] = useState(1);
 
-    const { data: product, isLoading: loadingProduct } = useQuery({
-        queryKey: ['product', id],
-        queryFn: () => productService.getOne(Number(id)),
-        enabled: !!id
+    // Convert string ID to number
+    const productId = Number(id);
+
+    const methods = useForm<Review>();
+    const { handleSubmit, reset } = methods;
+
+    const { data: product, isLoading: isLoadingProduct } = useQuery({
+        queryKey: ['product', productId],
+        queryFn: () => productService.getOne(productId),
+        enabled: !!productId
     });
 
-    const { data: reviews = [], isLoading: loadingReviews } = useQuery({
-        queryKey: ['reviews'], // We fetch all because API doesn't support filtering by product yet?
-        queryFn: async () => {
-             const all = await reviewService.getAll();
-             return all.filter(r => r.product_id === Number(id));
-        },
-        enabled: !!id
+    const { data: categories = [] } = useQuery({
+        queryKey: ['categories'],
+        queryFn: () => categoryService.getAll()
     });
 
-    const createReview = useMutation({
+    const { data: reviews = [] } = useQuery({
+        queryKey: ['reviews'],
+        queryFn: () => reviewService.getAll()
+    });
+
+    const productReviews = reviews.filter(r => r.product_id === productId);
+
+    const createReviewMutation = useMutation({
         mutationFn: reviewService.create,
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['reviews'] });
             toast.success('Review added successfully');
-            reset();
+            reset({ rating: 5, comment: '' });
         },
         onError: () => toast.error('Failed to add review')
     });
 
-    const onReviewSubmit = (data: Review) => {
-        if (!product) return;
-        createReview.mutate({
-            ...data,
-            rating: Number(data.rating),
-            product_id: product.id
-        });
+    const onSubmitReview = (data: Review) => {
+        data.product_id = productId;
+        data.rating = Number(data.rating);
+        createReviewMutation.mutate(data);
     };
 
-    if (loadingProduct || !product) return <div>Loading...</div>;
+    if (isLoadingProduct) return <div>Loading...</div>;
+    if (!product) return <div>Product not found</div>;
 
-    const handleAddToCart = () => {
-        addToCart(product);
-        toast.success(`Added ${product.name} to cart`);
-    };
+    const category = categories.find(c => (c.id_key || c.id) === product.category_id);
 
     return (
-        <div className="bg-white rounded-lg shadow overflow-hidden">
-            <div className="md:flex">
-                <div className="md:flex-shrink-0 md:w-1/2 bg-gray-100 flex items-center justify-center min-h-[400px]">
-                    <span className="text-9xl text-indigo-200 font-bold">{product.name.charAt(0)}</span>
-                </div>
-                <div className="p-8 md:w-1/2 flex flex-col">
-                    <div className="uppercase tracking-wide text-sm text-indigo-500 font-semibold">Product</div>
-                    <h1 className="mt-1 text-3xl font-extrabold text-gray-900 sm:text-4xl">{product.name}</h1>
-                    <div className="mt-4">
-                        <span className="text-3xl font-bold text-gray-900">${product.price.toFixed(2)}</span>
+        <div className="bg-white">
+            <div className="max-w-2xl mx-auto py-16 px-4 sm:py-24 sm:px-6 lg:max-w-7xl lg:px-8">
+                <button
+                    onClick={() => navigate(-1)}
+                    className="flex items-center text-indigo-600 hover:text-indigo-500 mb-8"
+                >
+                    <ArrowLeft className="w-4 h-4 mr-1" /> Back to Shop
+                </button>
+
+                <div className="lg:grid lg:grid-cols-2 lg:gap-x-8 lg:items-start">
+                    {/* Image gallery */}
+                    <div className="flex flex-col-reverse">
+                         <div className="w-full aspect-w-1 aspect-h-1 bg-gray-200 rounded-lg overflow-hidden sm:aspect-w-2 sm:aspect-h-3">
+                             <div className="w-full h-full flex items-center justify-center text-gray-400 font-bold text-9xl bg-gray-100">
+                                {product.name.charAt(0)}
+                             </div>
+                        </div>
                     </div>
-                    <p className="mt-4 text-gray-500 text-lg">
-                        Stock: {product.stock} units available.
-                    </p>
 
-                    <div className="mt-8">
-                        <button
-                            onClick={handleAddToCart}
-                            className="w-full flex items-center justify-center px-8 py-3 border border-transparent text-base font-medium rounded-md text-white bg-indigo-600 hover:bg-indigo-700 md:py-4 md:text-lg md:px-10 cursor-pointer"
-                        >
-                            <ShoppingCart className="w-6 h-6 mr-2" /> Add to Cart
-                        </button>
-                    </div>
-                </div>
-            </div>
+                    {/* Product info */}
+                    <div className="mt-10 px-4 sm:px-0 sm:mt-16 lg:mt-0">
+                        <h1 className="text-3xl font-extrabold tracking-tight text-gray-900">{product.name}</h1>
 
-            {/* Reviews Section */}
-            <div className="border-t border-gray-200 p-8">
-                <h3 className="text-2xl font-bold text-gray-900 mb-6">Customer Reviews</h3>
+                        <div className="mt-3">
+                            <h2 className="sr-only">Product information</h2>
+                            <p className="text-3xl text-gray-900">${product.price}</p>
+                        </div>
 
-                <div className="space-y-6 mb-10">
-                    {reviews.length === 0 ? (
-                        <p className="text-gray-500 italic">No reviews yet. Be the first to review!</p>
-                    ) : (
-                        reviews.map(review => (
-                            <div key={review.id} className="bg-gray-50 p-4 rounded-lg">
-                                <div className="flex items-center mb-2">
-                                    <div className="flex text-yellow-400">
-                                        {[...Array(5)].map((_, i) => (
-                                            <Star key={i} className={`w-4 h-4 ${i < review.rating ? 'fill-current' : 'text-gray-300'}`} />
-                                        ))}
-                                    </div>
-                                    <span className="ml-2 text-sm text-gray-600 font-medium">{review.rating}/5</span>
+                         {/* Reviews */}
+                         <div className="mt-3">
+                            <h3 className="sr-only">Reviews</h3>
+                            <div className="flex items-center">
+                                <div className="flex items-center">
+                                    {[0, 1, 2, 3, 4].map((rating) => (
+                                        <Star
+                                            key={rating}
+                                            className={`${
+                                                (productReviews.reduce((acc, r) => acc + r.rating, 0) / (productReviews.length || 1)) > rating
+                                                    ? 'text-indigo-500'
+                                                    : 'text-gray-300'
+                                            } h-5 w-5 flex-shrink-0`}
+                                            aria-hidden="true"
+                                        />
+                                    ))}
                                 </div>
-                                <p className="text-gray-700">{review.comment}</p>
+                                <p className="sr-only">{productReviews.length} reviews</p>
+                                <a href="#reviews" className="ml-3 text-sm font-medium text-indigo-600 hover:text-indigo-500">
+                                    {productReviews.length} reviews
+                                </a>
                             </div>
-                        ))
-                    )}
+                        </div>
+
+                        <div className="mt-6">
+                            <h3 className="sr-only">Description</h3>
+                            <div className="text-base text-gray-700 space-y-6">
+                                <p>Category: {category?.name || 'Uncategorized'}</p>
+                                <p>Stock: {product.stock} units available</p>
+                            </div>
+                        </div>
+
+                        <div className="mt-6">
+                             <div className="flex items-center space-x-4">
+                                <div className="w-24">
+                                    <label htmlFor="quantity" className="sr-only">Quantity</label>
+                                    <input
+                                        id="quantity"
+                                        type="number"
+                                        min="1"
+                                        max={product.stock}
+                                        value={quantity}
+                                        onChange={(e) => setQuantity(Math.max(1, Number(e.target.value)))}
+                                        className="shadow-sm focus:ring-indigo-500 focus:border-indigo-500 block w-full sm:text-sm border-gray-300 rounded-md p-2 border"
+                                    />
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={() => addToCart(product, quantity)}
+                                    className="max-w-xs flex-1 bg-indigo-600 border border-transparent rounded-md py-3 px-8 flex items-center justify-center text-base font-medium text-white hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-gray-50 focus:ring-indigo-500 sm:w-full cursor-pointer"
+                                >
+                                    <ShoppingCart className="w-5 h-5 mr-2" />
+                                    Add to Cart
+                                </button>
+                             </div>
+                        </div>
+                    </div>
                 </div>
 
-                <div className="bg-gray-50 p-6 rounded-lg">
-                    <h4 className="text-lg font-medium text-gray-900 mb-4">Write a Review</h4>
-                    <form onSubmit={handleSubmit(onReviewSubmit)} className="space-y-4">
+                {/* Reviews Section */}
+                <div id="reviews" className="mt-16 pt-10 border-t">
+                    <h3 className="text-2xl font-bold mb-6">Customer Reviews</h3>
+
+                    <div className="grid md:grid-cols-2 gap-10">
                         <div>
-                            <label className="block text-sm font-medium text-gray-700">Rating</label>
-                            <select
-                                {...register('rating', { required: true, min: 1, max: 5 })}
-                                className="mt-1 block w-full pl-3 pr-10 py-2 text-base border-gray-300 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm rounded-md"
-                            >
-                                <option value="5">5 Stars</option>
-                                <option value="4">4 Stars</option>
-                                <option value="3">3 Stars</option>
-                                <option value="2">2 Stars</option>
-                                <option value="1">1 Star</option>
-                            </select>
+                            {productReviews.length === 0 ? (
+                                <p className="text-gray-500">No reviews yet. Be the first to review!</p>
+                            ) : (
+                                <ul className="space-y-4">
+                                    {productReviews.map((review) => (
+                                        <li key={review.id_key || review.id} className="bg-gray-50 p-4 rounded-lg">
+                                            <div className="flex items-center mb-2">
+                                                 <div className="flex text-yellow-400">
+                                                    {[...Array(5)].map((_, i) => (
+                                                        <Star
+                                                            key={i}
+                                                            className={`w-4 h-4 ${i < review.rating ? 'fill-current' : 'text-gray-300'}`}
+                                                        />
+                                                    ))}
+                                                 </div>
+                                            </div>
+                                            <p className="text-gray-700">{review.comment}</p>
+                                        </li>
+                                    ))}
+                                </ul>
+                            )}
                         </div>
-                        <div>
-                            <label className="block text-sm font-medium text-gray-700">Comment</label>
-                            <textarea
-                                {...register('comment', { required: true, minLength: 10 })}
-                                rows={3}
-                                className="shadow-sm focus:ring-indigo-500 focus:border-indigo-500 block w-full sm:text-sm border-gray-300 rounded-md p-2 border"
-                                placeholder="Tell us what you think..."
-                            />
+
+                        <div className="bg-gray-50 p-6 rounded-lg">
+                            <h4 className="text-lg font-medium mb-4">Write a Review</h4>
+                            <FormProvider {...methods}>
+                                <form onSubmit={handleSubmit(onSubmitReview)}>
+                                    <FormField
+                                        name="rating"
+                                        label="Rating (1-5)"
+                                        type="number"
+                                        rules={{ required: true, min: 1, max: 5 }}
+                                    />
+                                    <FormField
+                                        name="comment"
+                                        label="Comment"
+                                        rules={{ required: true }}
+                                    />
+                                    <button
+                                        type="submit"
+                                        className="mt-4 w-full bg-indigo-600 text-white py-2 rounded-md hover:bg-indigo-700 cursor-pointer"
+                                    >
+                                        Submit Review
+                                    </button>
+                                </form>
+                            </FormProvider>
                         </div>
-                        <button
-                            type="submit"
-                            className="inline-flex justify-center py-2 px-4 border border-transparent shadow-sm text-sm font-medium rounded-md text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 cursor-pointer"
-                        >
-                            Submit Review
-                        </button>
-                    </form>
+                    </div>
                 </div>
             </div>
         </div>
