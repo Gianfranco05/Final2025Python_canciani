@@ -18,8 +18,12 @@ const CartContext = createContext<CartContextType | undefined>(undefined);
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const [items, setItems] = useState<CartItem[]>(() => {
-      const saved = localStorage.getItem('cart');
-      return saved ? JSON.parse(saved) : [];
+      try {
+          const saved = localStorage.getItem('cart');
+          return saved ? JSON.parse(saved) : [];
+      } catch {
+          return [];
+      }
   });
 
   useEffect(() => {
@@ -28,13 +32,13 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   const addToCart = (product: Product, quantity = 1) => {
     setItems(current => {
-      // Use id_key as primary, fallback to id if needed, or 0
-      const productId = product.id_key || product.id || 0;
-      const existing = current.find(item => (item.id_key || item.id || 0) === productId);
+      // Use id_key as primary
+      const productId = product.id_key;
+      const existing = current.find(item => item.id_key === productId);
 
       if (existing) {
         return current.map(item =>
-          (item.id_key || item.id || 0) === productId
+          item.id_key === productId
             ? { ...item, quantity: item.quantity + quantity }
             : item
         );
@@ -44,14 +48,14 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   };
 
   const removeFromCart = (productId: number) => {
-    setItems(current => current.filter(item => (item.id_key || item.id || 0) !== productId));
+    setItems(current => current.filter(item => item.id_key !== productId));
   };
 
   const updateQuantity = (productId: number, quantity: number) => {
     if (quantity < 1) return;
     setItems(current =>
       current.map(item =>
-        (item.id_key || item.id || 0) === productId ? { ...item, quantity } : item
+        item.id_key === productId ? { ...item, quantity } : item
       )
     );
   };

@@ -1,67 +1,67 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { DataTable } from '../components/DataTable';
-import { Modal } from '../components/Modal';
-import { FormField } from '../components/FormField';
-import { addressService, clientService } from '../api/services';
-import type { Address } from '../types';
+import { DataTable } from '../../components/DataTable';
+import { Modal } from '../../components/Modal';
+import { FormField } from '../../components/FormField';
+import { reviewService, productService } from '../../api/services';
+import type { Review } from '../../types';
 import { useForm, FormProvider } from 'react-hook-form';
 import { toast } from 'sonner';
 
-export function Addresses() {
+export function Reviews() {
     const [isModalOpen, setIsModalOpen] = useState(false);
-    const [editingItem, setEditingItem] = useState<Address | null>(null);
+    const [editingItem, setEditingItem] = useState<Review | null>(null);
     const queryClient = useQueryClient();
 
-    const methods = useForm<Address>();
+    const methods = useForm<Review>();
     const { reset, handleSubmit } = methods;
 
-    const { data: addresses = [], isLoading: isLoadingAddresses } = useQuery({
-        queryKey: ['addresses'],
-        queryFn: () => addressService.getAll()
+    const { data: reviews = [], isLoading: isLoadingReviews } = useQuery({
+        queryKey: ['reviews'],
+        queryFn: () => reviewService.getAll()
     });
 
-    const { data: clients = [], isLoading: isLoadingClients } = useQuery({
-        queryKey: ['clients'],
-        queryFn: () => clientService.getAll()
+    const { data: products = [], isLoading: isLoadingProducts } = useQuery({
+        queryKey: ['products'],
+        queryFn: () => productService.getAll()
     });
 
     const createMutation = useMutation({
-        mutationFn: addressService.create,
+        mutationFn: reviewService.create,
         onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['addresses'] });
-            toast.success('Address created successfully');
+            queryClient.invalidateQueries({ queryKey: ['reviews'] });
+            toast.success('Review created successfully');
             closeModal();
         },
-        onError: () => toast.error('Failed to create address')
+        onError: () => toast.error('Failed to create review')
     });
 
     const updateMutation = useMutation({
-        mutationFn: ({ id, data }: { id: number; data: Partial<Address> }) => addressService.update(id, data),
+        mutationFn: ({ id, data }: { id: number; data: Partial<Review> }) => reviewService.update(id, data),
         onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['addresses'] });
-            toast.success('Address updated successfully');
+            queryClient.invalidateQueries({ queryKey: ['reviews'] });
+            toast.success('Review updated successfully');
             closeModal();
         },
-        onError: () => toast.error('Failed to update address')
+        onError: () => toast.error('Failed to update review')
     });
 
     const deleteMutation = useMutation({
-        mutationFn: addressService.delete,
+        mutationFn: reviewService.delete,
         onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['addresses'] });
-            toast.success('Address deleted successfully');
+            queryClient.invalidateQueries({ queryKey: ['reviews'] });
+            toast.success('Review deleted successfully');
         },
-        onError: () => toast.error('Failed to delete address')
+        onError: () => toast.error('Failed to delete review')
     });
 
     const openCreateModal = () => {
         setEditingItem(null);
-        reset({ street: '', number: '', city: '', client_id: undefined });
+        reset({ rating: 5, comment: '', product_id: undefined });
         setIsModalOpen(true);
     };
 
-    const openEditModal = (item: Address) => {
+    const openEditModal = (item: Review) => {
         setEditingItem(item);
         reset(item);
         setIsModalOpen(true);
@@ -70,11 +70,12 @@ export function Addresses() {
     const closeModal = () => {
         setIsModalOpen(false);
         setEditingItem(null);
-        reset();
+        reset({});
     };
 
-    const onSubmit = (data: Address) => {
-        data.client_id = Number(data.client_id);
+    const onSubmit = (data: Review) => {
+        data.product_id = Number(data.product_id);
+        data.rating = Number(data.rating);
 
         if (editingItem) {
             updateMutation.mutate({ id: editingItem.id_key, data });
@@ -83,63 +84,64 @@ export function Addresses() {
         }
     };
 
-    const handleDelete = (item: Address) => {
-        if (window.confirm('Are you sure you want to delete this address?')) {
+    const handleDelete = (item: Review) => {
+        if (window.confirm('Are you sure you want to delete this review?')) {
             deleteMutation.mutate(item.id_key);
         }
     };
 
     const columns = [
-        { header: 'ID', accessorKey: 'id_key' as keyof Address },
-        { header: 'Street', accessorKey: 'street' as keyof Address },
-        { header: 'Number', accessorKey: 'number' as keyof Address },
-        { header: 'City', accessorKey: 'city' as keyof Address },
-        { header: 'Client ID', accessorKey: 'client_id' as keyof Address },
+        { header: 'ID', accessorKey: 'id_key' as keyof Review },
+        { header: 'Rating', accessorKey: 'rating' as keyof Review },
+        { header: 'Comment', accessorKey: 'comment' as keyof Review },
+        {
+            header: 'Product',
+            accessorKey: (item: Review) => {
+                const product = products.find(p => p.id_key === item.product_id);
+                return product ? product.name : item.product_id;
+            }
+        },
     ];
 
-    if (isLoadingAddresses || isLoadingClients) return <div>Loading...</div>;
+    if (isLoadingReviews || isLoadingProducts) return <div>Loading...</div>;
 
-    const clientOptions = clients.map(c => ({ label: `${c.name} ${c.lastname}`, value: c.id_key }));
+    const productOptions = products.map(p => ({ label: p.name, value: p.id_key }));
 
     return (
         <div>
             <DataTable
-                title="Addresses"
-                data={addresses}
+                title="Reviews"
+                data={reviews}
                 columns={columns}
                 onCreate={openCreateModal}
                 onEdit={openEditModal}
                 onDelete={handleDelete}
+                keyField="id_key"
             />
 
             <Modal
                 isOpen={isModalOpen}
                 onClose={closeModal}
-                title={editingItem ? 'Edit Address' : 'Create Address'}
+                title={editingItem ? 'Edit Review' : 'Create Review'}
             >
                 <FormProvider {...methods}>
                     <form onSubmit={handleSubmit(onSubmit)}>
                         <FormField
-                            name="street"
-                            label="Street"
-                            rules={{ required: 'Street is required' }}
+                            name="rating"
+                            label="Rating"
+                            type="number"
+                            rules={{ required: 'Rating is required', min: 1, max: 5 }}
                         />
                          <FormField
-                            name="number"
-                            label="Number"
-                            rules={{ required: 'Number is required' }}
+                            name="comment"
+                            label="Comment"
                         />
                          <FormField
-                            name="city"
-                            label="City"
-                            rules={{ required: 'City is required' }}
-                        />
-                         <FormField
-                            name="client_id"
-                            label="Client"
+                            name="product_id"
+                            label="Product"
                             type="select"
-                            options={clientOptions}
-                            rules={{ required: 'Client is required' }}
+                            options={productOptions}
+                            rules={{ required: 'Product is required' }}
                         />
 
                         <div className="mt-5 sm:mt-6 sm:grid sm:grid-cols-2 sm:gap-3 sm:grid-flow-row-dense">

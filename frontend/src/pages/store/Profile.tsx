@@ -23,7 +23,7 @@ export function Profile() {
         queryFn: () => clientService.getAll()
     });
 
-    const client = clients.find(c => (c.id_key || c.id) === selectedClientId);
+    const client = clients.find(c => c.id_key === selectedClientId);
 
     // 2. Fetch related data
     const { data: addresses = [] } = useQuery({
@@ -86,7 +86,7 @@ export function Profile() {
         data.client_id = selectedClientId;
 
         if (editingAddress) {
-            updateAddressMutation.mutate({ id: editingAddress.id_key || editingAddress.id || 0, data });
+            updateAddressMutation.mutate({ id: editingAddress.id_key, data });
         } else {
             createAddressMutation.mutate(data);
         }
@@ -94,7 +94,7 @@ export function Profile() {
 
     const handleClientUpdate = (data: Partial<Client>) => {
         if (!client) return;
-        updateClientMutation.mutate({ id: client.id_key || client.id || 0, data });
+        updateClientMutation.mutate({ id: client.id_key, data });
     };
 
     // Filter data for selected client
@@ -106,14 +106,14 @@ export function Profile() {
 
     if (!selectedClientId) {
         return (
-            <div className="max-w-md mx-auto py-12 text-center">
+            <div className="max-w-md mx-auto py-12 text-center px-4">
                 <h2 className="text-2xl font-bold mb-6">Select a Profile</h2>
                 <p className="text-gray-500 mb-6">Simulating login by selecting a client from the database.</p>
-                <div className="space-y-2">
+                <div className="space-y-2 max-h-96 overflow-y-auto">
                     {clients.map(c => (
                         <button
-                            key={c.id_key || c.id}
-                            onClick={() => setSelectedClientId(c.id_key || c.id || null)}
+                            key={c.id_key}
+                            onClick={() => setSelectedClientId(c.id_key)}
                             className="w-full p-4 text-left border rounded-lg hover:bg-gray-50 flex justify-between items-center group cursor-pointer"
                         >
                             <span className="font-medium text-gray-900">{c.name} {c.lastname}</span>
@@ -205,7 +205,7 @@ export function Profile() {
                             </div>
                             <ul className="grid grid-cols-1 gap-6 sm:grid-cols-2">
                                 {myAddresses.map(address => (
-                                    <li key={address.id_key || address.id} className="col-span-1 bg-white rounded-lg shadow divide-y divide-gray-200">
+                                    <li key={address.id_key} className="col-span-1 bg-white rounded-lg shadow divide-y divide-gray-200">
                                         <div className="w-full p-6 flex items-center justify-between space-x-6">
                                             <div className="flex-1 truncate">
                                                 <div className="flex items-center space-x-3">
@@ -221,7 +221,7 @@ export function Profile() {
                                                      <Edit className="w-4 h-4" />
                                                  </button>
                                                  <button
-                                                    onClick={() => { if(window.confirm('Delete?')) deleteAddressMutation.mutate(address.id_key || address.id || 0) }}
+                                                    onClick={() => { if(window.confirm('Delete?')) deleteAddressMutation.mutate(address.id_key) }}
                                                     className="bg-gray-100 rounded-full p-2 hover:bg-gray-200 cursor-pointer text-red-600"
                                                  >
                                                      <Trash2 className="w-4 h-4" />
@@ -238,10 +238,10 @@ export function Profile() {
                         <div className="bg-white shadow overflow-hidden sm:rounded-md">
                             <ul className="divide-y divide-gray-200">
                                 {myOrders.map(order => (
-                                    <li key={order.id_key || order.id}>
+                                    <li key={order.id_key}>
                                         <div className="px-4 py-4 sm:px-6">
                                             <div className="flex items-center justify-between">
-                                                <p className="text-sm font-medium text-indigo-600 truncate">Order #{order.id_key || order.id}</p>
+                                                <p className="text-sm font-medium text-indigo-600 truncate">Order #{order.id_key}</p>
                                                 <div className="ml-2 flex-shrink-0 flex">
                                                     <p className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">
                                                         {['PENDING', 'IN PROGRESS', 'DELIVERED', 'CANCELED'][order.status - 1]}
@@ -272,7 +272,7 @@ export function Profile() {
                          <div className="bg-white shadow overflow-hidden sm:rounded-md">
                          <ul className="divide-y divide-gray-200">
                              {myBills.map(bill => (
-                                 <li key={bill.id_key || bill.id}>
+                                 <li key={bill.id_key}>
                                      <div className="px-4 py-4 sm:px-6">
                                          <div className="flex items-center justify-between">
                                              <p className="text-sm font-medium text-indigo-600 truncate">{bill.bill_number}</p>

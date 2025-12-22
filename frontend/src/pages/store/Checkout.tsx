@@ -1,13 +1,12 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useForm } from 'react-hook-form';
+import { useForm, FormProvider } from 'react-hook-form';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { useCart } from '../../context/CartContext';
 import { clientService, addressService, billService, orderService, orderDetailService } from '../../api/services';
 import { type Client, type Address, PaymentType, DeliveryMethod, Status } from '../../types';
 import { FormField } from '../../components/FormField';
-import { FormProvider } from 'react-hook-form';
 import { ArrowRight } from 'lucide-react';
 
 export function Checkout() {
@@ -30,9 +29,10 @@ export function Checkout() {
         mutationFn: clientService.create,
         onSuccess: (data) => {
             queryClient.invalidateQueries({ queryKey: ['clients'] });
-            setSelectedClientId(data.id_key || data.id || null);
+            setSelectedClientId(data.id_key);
             setStep(2);
-        }
+        },
+         onError: () => toast.error('Failed to create client')
     });
 
     // Address Mutations
@@ -40,9 +40,10 @@ export function Checkout() {
         mutationFn: addressService.create,
         onSuccess: (data) => {
             queryClient.invalidateQueries({ queryKey: ['addresses'] });
-            setSelectedAddressId(data.id_key || data.id || null);
+            setSelectedAddressId(data.id_key);
             setStep(3);
-        }
+        },
+        onError: () => toast.error('Failed to create address')
     });
 
     // Final Order Mutations
@@ -51,7 +52,6 @@ export function Checkout() {
     const createOrderDetailMutation = useMutation({ mutationFn: orderDetailService.create });
 
     const handleClientSubmit = (data: Client) => {
-        // If user selected an existing client (logic to be added if dropdown exists), else create
         createClientMutation.mutate(data);
     };
 
@@ -90,17 +90,17 @@ export function Checkout() {
                 delivery_method: DeliveryMethod.HOME_DELIVERY,
                 status: Status.PENDING,
                 client_id: selectedClientId,
-                bill_id: bill.id_key || bill.id || 0
+                bill_id: bill.id_key
             });
 
             // 3. Create Order Details
-            const orderId = order.id_key || order.id || 0;
+            const orderId = order.id_key;
             for (const item of items) {
                 await createOrderDetailMutation.mutateAsync({
                     quantity: item.quantity,
                     price: item.price,
                     order_id: orderId,
-                    product_id: item.id_key || item.id || 0
+                    product_id: item.id_key
                 });
             }
 
@@ -114,16 +114,16 @@ export function Checkout() {
         }
     };
 
-    const clientOptions = clients.map(c => ({ label: `${c.name} ${c.lastname}`, value: c.id_key || c.id || 0 }));
+    const clientOptions = clients.map(c => ({ label: `${c.name} ${c.lastname}`, value: c.id_key }));
     // Filter addresses for selected client
     const relevantAddresses = addresses.filter(a => a.client_id === selectedClientId);
 
     if (items.length === 0) {
-        return <div>Your cart is empty</div>;
+        return <div className="p-8 text-center">Your cart is empty</div>;
     }
 
     return (
-        <div className="max-w-2xl mx-auto py-8">
+        <div className="max-w-2xl mx-auto py-8 px-4">
             <h1 className="text-2xl font-bold mb-6">Checkout</h1>
 
             {/* Steps Indicator */}
@@ -187,9 +187,9 @@ export function Checkout() {
                              <ul className="space-y-2">
                                 {relevantAddresses.map(a => (
                                     <li
-                                        key={a.id_key || a.id}
-                                        className={`p-3 border rounded-md hover:bg-gray-50 cursor-pointer flex justify-between items-center ${selectedAddressId === (a.id_key || a.id) ? 'border-indigo-500 bg-indigo-50' : ''}`}
-                                        onClick={() => handleAddressSelect(a.id_key || a.id || 0)}
+                                        key={a.id_key}
+                                        className={`p-3 border rounded-md hover:bg-gray-50 cursor-pointer flex justify-between items-center ${selectedAddressId === a.id_key ? 'border-indigo-500 bg-indigo-50' : ''}`}
+                                        onClick={() => handleAddressSelect(a.id_key)}
                                     >
                                         <span>{a.street} {a.number}, {a.city}</span>
                                         <ArrowRight className="w-4 h-4 text-gray-400" />
@@ -226,7 +226,7 @@ export function Checkout() {
                     <h2 className="text-xl font-medium mb-4">Order Summary</h2>
                     <ul className="divide-y divide-gray-200 mb-6">
                         {items.map(item => (
-                            <li key={item.id_key || item.id} className="py-2 flex justify-between">
+                            <li key={item.id_key} className="py-2 flex justify-between">
                                 <span>{item.name} x {item.quantity}</span>
                                 <span>${(item.price * item.quantity).toFixed(2)}</span>
                             </li>

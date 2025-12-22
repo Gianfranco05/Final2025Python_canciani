@@ -1,24 +1,29 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { DataTable } from '../components/DataTable';
-import { Modal } from '../components/Modal';
-import { FormField } from '../components/FormField';
-import { reviewService, productService } from '../api/services';
-import type { Review } from '../types';
+import { useParams } from 'react-router-dom';
+import { DataTable } from '../../components/DataTable';
+import { Modal } from '../../components/Modal';
+import { FormField } from '../../components/FormField';
+import { orderDetailService, productService } from '../../api/services';
+import type { OrderDetail } from '../../types';
 import { useForm, FormProvider } from 'react-hook-form';
 import { toast } from 'sonner';
 
-export function Reviews() {
+export function OrderDetails() {
+    const { orderId } = useParams<{ orderId: string }>();
     const [isModalOpen, setIsModalOpen] = useState(false);
-    const [editingItem, setEditingItem] = useState<Review | null>(null);
+    const [editingItem, setEditingItem] = useState<OrderDetail | null>(null);
     const queryClient = useQueryClient();
 
-    const methods = useForm<Review>();
+    const methods = useForm<OrderDetail>();
     const { reset, handleSubmit } = methods;
 
-    const { data: reviews = [], isLoading: isLoadingReviews } = useQuery({
-        queryKey: ['reviews'],
-        queryFn: () => reviewService.getAll()
+    const { data: orderDetails = [], isLoading: isLoadingDetails } = useQuery({
+        queryKey: ['order_details', orderId],
+        queryFn: async () => {
+            const all = await orderDetailService.getAll();
+            return all.filter(od => od.order_id === Number(orderId));
+        }
     });
 
     const { data: products = [], isLoading: isLoadingProducts } = useQuery({
@@ -27,41 +32,41 @@ export function Reviews() {
     });
 
     const createMutation = useMutation({
-        mutationFn: reviewService.create,
+        mutationFn: orderDetailService.create,
         onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['reviews'] });
-            toast.success('Review created successfully');
+            queryClient.invalidateQueries({ queryKey: ['order_details', orderId] });
+            toast.success('Order detail created successfully');
             closeModal();
         },
-        onError: () => toast.error('Failed to create review')
+        onError: () => toast.error('Failed to create order detail')
     });
 
     const updateMutation = useMutation({
-        mutationFn: ({ id, data }: { id: number; data: Partial<Review> }) => reviewService.update(id, data),
+        mutationFn: ({ id, data }: { id: number; data: Partial<OrderDetail> }) => orderDetailService.update(id, data),
         onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['reviews'] });
-            toast.success('Review updated successfully');
+            queryClient.invalidateQueries({ queryKey: ['order_details', orderId] });
+            toast.success('Order detail updated successfully');
             closeModal();
         },
-        onError: () => toast.error('Failed to update review')
+        onError: () => toast.error('Failed to update order detail')
     });
 
     const deleteMutation = useMutation({
-        mutationFn: reviewService.delete,
+        mutationFn: orderDetailService.delete,
         onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['reviews'] });
-            toast.success('Review deleted successfully');
+            queryClient.invalidateQueries({ queryKey: ['order_details', orderId] });
+            toast.success('Order detail deleted successfully');
         },
-        onError: () => toast.error('Failed to delete review')
+        onError: () => toast.error('Failed to delete order detail')
     });
 
     const openCreateModal = () => {
         setEditingItem(null);
-        reset({ rating: 5, comment: '', product_id: undefined });
+        reset({ quantity: 1, product_id: undefined, order_id: Number(orderId) });
         setIsModalOpen(true);
     };
 
-    const openEditModal = (item: Review) => {
+    const openEditModal = (item: OrderDetail) => {
         setEditingItem(item);
         reset(item);
         setIsModalOpen(true);
@@ -70,12 +75,13 @@ export function Reviews() {
     const closeModal = () => {
         setIsModalOpen(false);
         setEditingItem(null);
-        reset();
+        reset({});
     };
 
-    const onSubmit = (data: Review) => {
+    const onSubmit = (data: OrderDetail) => {
         data.product_id = Number(data.product_id);
-        data.rating = Number(data.rating);
+        data.quantity = Number(data.quantity);
+        data.order_id = Number(orderId);
 
         if (editingItem) {
             updateMutation.mutate({ id: editingItem.id_key, data });
@@ -84,57 +90,64 @@ export function Reviews() {
         }
     };
 
-    const handleDelete = (item: Review) => {
-        if (window.confirm('Are you sure you want to delete this review?')) {
+    const handleDelete = (item: OrderDetail) => {
+        if (window.confirm('Are you sure you want to delete this item?')) {
             deleteMutation.mutate(item.id_key);
         }
     };
 
     const columns = [
-        { header: 'ID', accessorKey: 'id_key' as keyof Review },
-        { header: 'Rating', accessorKey: 'rating' as keyof Review },
-        { header: 'Comment', accessorKey: 'comment' as keyof Review },
-        { header: 'Product ID', accessorKey: 'product_id' as keyof Review },
+        { header: 'ID', accessorKey: 'id_key' as keyof OrderDetail },
+        {
+            header: 'Product',
+            accessorKey: (item: OrderDetail) => {
+                const product = products.find(p => p.id_key === item.product_id);
+                return product ? product.name : item.product_id;
+            }
+        },
+        { header: 'Quantity', accessorKey: 'quantity' as keyof OrderDetail },
+        { header: 'Price', accessorKey: 'price' as keyof OrderDetail },
     ];
 
-    if (isLoadingReviews || isLoadingProducts) return <div>Loading...</div>;
+    if (isLoadingDetails || isLoadingProducts) return <div>Loading...</div>;
 
-    const productOptions = products.map(p => ({ label: p.name, value: p.id_key }));
+    const productOptions = products.map(p => ({ label: `${p.name} ($${p.price})`, value: p.id_key }));
 
     return (
         <div>
+            <div className="mb-4">
+                 <h2 className="text-xl font-semibold">Order #{orderId} Items</h2>
+            </div>
+
             <DataTable
-                title="Reviews"
-                data={reviews}
+                title="Order Items"
+                data={orderDetails}
                 columns={columns}
                 onCreate={openCreateModal}
                 onEdit={openEditModal}
                 onDelete={handleDelete}
+                keyField="id_key"
             />
 
             <Modal
                 isOpen={isModalOpen}
                 onClose={closeModal}
-                title={editingItem ? 'Edit Review' : 'Create Review'}
+                title={editingItem ? 'Edit Item' : 'Add Item'}
             >
                 <FormProvider {...methods}>
                     <form onSubmit={handleSubmit(onSubmit)}>
                         <FormField
-                            name="rating"
-                            label="Rating"
-                            type="number"
-                            rules={{ required: 'Rating is required', min: 1, max: 5 }}
-                        />
-                         <FormField
-                            name="comment"
-                            label="Comment"
-                        />
-                         <FormField
                             name="product_id"
                             label="Product"
                             type="select"
                             options={productOptions}
                             rules={{ required: 'Product is required' }}
+                        />
+                        <FormField
+                            name="quantity"
+                            label="Quantity"
+                            type="number"
+                            rules={{ required: 'Quantity is required', min: 1 }}
                         />
 
                         <div className="mt-5 sm:mt-6 sm:grid sm:grid-cols-2 sm:gap-3 sm:grid-flow-row-dense">
@@ -142,7 +155,7 @@ export function Reviews() {
                                 type="submit"
                                 className="w-full inline-flex justify-center rounded-md border border-transparent shadow-sm px-4 py-2 bg-indigo-600 text-base font-medium text-white hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 sm:col-start-2 sm:text-sm cursor-pointer"
                             >
-                                {editingItem ? 'Update' : 'Create'}
+                                {editingItem ? 'Update' : 'Add'}
                             </button>
                             <button
                                 type="button"

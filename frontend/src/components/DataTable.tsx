@@ -1,7 +1,6 @@
 import React from 'react';
 import { Edit, Trash2, Plus } from 'lucide-react';
 import { cn } from '../lib/utils';
-import type { BaseEntity } from '../types';
 
 interface Column<T> {
   header: string;
@@ -16,15 +15,17 @@ interface DataTableProps<T> {
   onDelete?: (item: T) => void;
   title: string;
   onCreate?: () => void;
+  keyField: keyof T; // Must specify 'id_key'
 }
 
-export function DataTable<T extends BaseEntity>({
+export function DataTable<T>({
     data,
     columns,
     onEdit,
     onDelete,
     title,
-    onCreate
+    onCreate,
+    keyField
 }: DataTableProps<T>) {
   return (
     <div className="bg-white shadow rounded-lg overflow-hidden">
@@ -65,7 +66,7 @@ export function DataTable<T extends BaseEntity>({
           </thead>
           <tbody className="bg-white divide-y divide-gray-200">
             {data.map((item) => (
-              <tr key={item.id_key || item.id} className="hover:bg-gray-50 transition-colors">
+              <tr key={String(item[keyField])} className="hover:bg-gray-50 transition-colors">
                 {columns.map((col, idx) => (
                   <td key={idx} className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                     {typeof col.accessorKey === 'function'
@@ -81,6 +82,7 @@ export function DataTable<T extends BaseEntity>({
                                 <button
                                     onClick={() => onEdit(item)}
                                     className="text-indigo-600 hover:text-indigo-900 bg-indigo-50 p-2 rounded-md transition-colors cursor-pointer"
+                                    title="Edit"
                                 >
                                     <Edit className="h-4 w-4" />
                                 </button>
@@ -89,6 +91,7 @@ export function DataTable<T extends BaseEntity>({
                                 <button
                                     onClick={() => onDelete(item)}
                                     className="text-red-600 hover:text-red-900 bg-red-50 p-2 rounded-md transition-colors cursor-pointer"
+                                    title="Delete"
                                 >
                                     <Trash2 className="h-4 w-4" />
                                 </button>

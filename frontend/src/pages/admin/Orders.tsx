@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { DataTable } from '../components/DataTable';
-import { Modal } from '../components/Modal';
-import { FormField } from '../components/FormField';
-import { orderService, clientService, billService } from '../api/services';
-import { type Order, DeliveryMethod, Status } from '../types';
+import { DataTable } from '../../components/DataTable';
+import { Modal } from '../../components/Modal';
+import { FormField } from '../../components/FormField';
+import { orderService, clientService, billService } from '../../api/services';
+import { type Order, DeliveryMethod, Status } from '../../types';
 import { useForm, FormProvider } from 'react-hook-form';
 import { toast } from 'sonner';
 import { Link } from 'react-router-dom';
@@ -65,7 +65,7 @@ export function Orders() {
     const openCreateModal = () => {
         setEditingItem(null);
         reset({
-            date: new Date().toISOString(),
+            date: new Date().toISOString().slice(0, 16),
             total: 0,
             delivery_method: DeliveryMethod.HOME_DELIVERY,
             status: Status.PENDING,
@@ -77,22 +77,29 @@ export function Orders() {
 
     const openEditModal = (item: Order) => {
         setEditingItem(item);
-        reset(item);
+        reset({
+            ...item,
+            // Format date for datetime-local input
+            date: new Date(item.date).toISOString().slice(0, 16)
+        });
         setIsModalOpen(true);
     };
 
     const closeModal = () => {
         setIsModalOpen(false);
         setEditingItem(null);
-        reset();
+        reset({});
     };
 
     const onSubmit = (data: Order) => {
         data.client_id = Number(data.client_id);
         data.bill_id = Number(data.bill_id);
         data.total = Number(data.total);
-        data.delivery_method = Number(data.delivery_method);
-        data.status = Number(data.status);
+        data.delivery_method = Number(data.delivery_method) as DeliveryMethod;
+        data.status = Number(data.status) as Status;
+
+        // Ensure date is ISO string
+        data.date = new Date(data.date).toISOString();
 
         if (editingItem) {
             updateMutation.mutate({ id: editingItem.id_key, data });
@@ -109,15 +116,35 @@ export function Orders() {
 
     const columns = [
         { header: 'ID', accessorKey: 'id_key' as keyof Order },
-        { header: 'Date', accessorKey: 'date' as keyof Order },
+        {
+            header: 'Date',
+            accessorKey: (item: Order) => new Date(item.date).toLocaleDateString()
+        },
         { header: 'Total', accessorKey: 'total' as keyof Order },
-        { header: 'Status', accessorKey: 'status' as keyof Order },
-        { header: 'Client ID', accessorKey: 'client_id' as keyof Order },
+        {
+            header: 'Status',
+            accessorKey: (item: Order) => {
+                const statusMap = {
+                    [Status.PENDING]: 'Pending',
+                    [Status.IN_PROGRESS]: 'In Progress',
+                    [Status.DELIVERED]: 'Delivered',
+                    [Status.CANCELED]: 'Canceled'
+                };
+                return statusMap[item.status] || item.status;
+            }
+        },
+        {
+            header: 'Client',
+            accessorKey: (item: Order) => {
+                const client = clients.find(c => c.id_key === item.client_id);
+                return client ? `${client.name} ${client.lastname}` : item.client_id;
+            }
+        },
         {
             header: 'Items',
             accessorKey: (item: Order) => (
                 <Link
-                    to={`/orders/${item.id_key}/items`}
+                    to={`/admin/orders/${item.id_key}/items`}
                     className="text-indigo-600 hover:text-indigo-900 flex items-center gap-1"
                 >
                     <Eye className="w-4 h-4" /> View Items
@@ -153,6 +180,7 @@ export function Orders() {
                 onCreate={openCreateModal}
                 onEdit={openEditModal}
                 onDelete={handleDelete}
+                keyField="id_key"
             />
 
             <Modal
@@ -166,6 +194,7 @@ export function Orders() {
                             name="date"
                             label="Date"
                             type="datetime-local"
+                            rules={{ required: 'Date is required' }}
                         />
                         <FormField
                             name="total"

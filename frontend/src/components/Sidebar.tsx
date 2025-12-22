@@ -28,7 +28,7 @@ export function Sidebar() {
   return (
     <div className="flex flex-col w-64 bg-slate-900 text-white min-h-screen flex-shrink-0">
       <div className="flex items-center justify-center h-16 border-b border-slate-800">
-        <h1 className="text-2xl font-bold text-indigo-500">E-Com Admin</h1>
+        <Link to="/admin" className="text-2xl font-bold text-indigo-500">E-Com Admin</Link>
       </div>
       <div className="flex-1 overflow-y-auto py-4">
         <nav className="px-2 space-y-1">

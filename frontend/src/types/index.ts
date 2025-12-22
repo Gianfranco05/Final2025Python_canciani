@@ -1,87 +1,91 @@
-export enum DeliveryMethod {
-    DRIVE_THRU = 1,
-    ON_HAND = 2,
-    HOME_DELIVERY = 3
+// Matching backend schemas
+// Crucial: Backend uses id_key instead of id
+
+export interface Category {
+    id_key: number;
+    name: string;
 }
 
-export enum Status {
-    PENDING = 1,
-    IN_PROGRESS = 2,
-    DELIVERED = 3,
-    CANCELED = 4
+export interface Product {
+    id_key: number;
+    name: string;
+    price: number;
+    stock: number;
+    category_id: number;
 }
 
-export enum PaymentType {
-    CASH = 1,
-    CARD = 2,
-    DEBIT = 3,
-    CREDIT = 4,
-    BANK_TRANSFER = 5
+export interface Client {
+    id_key: number;
+    name: string;
+    lastname: string;
+    email: string;
+    telephone: string;
+    addresses: Address[];
 }
 
-export interface BaseEntity {
-  id_key: number;
-  id?: number;
-  created_at?: string;
-  updated_at?: string;
+export interface Address {
+    id_key: number;
+    street: string;
+    number: string;
+    city: string;
+    client_id: number;
 }
 
-export interface Category extends BaseEntity {
-  name: string;
+export const DeliveryMethod = {
+    DRIVE_THRU: 1,
+    ON_HAND: 2,
+    HOME_DELIVERY: 3
+} as const;
+export type DeliveryMethod = typeof DeliveryMethod[keyof typeof DeliveryMethod];
+
+export const Status = {
+    PENDING: 1,
+    IN_PROGRESS: 2,
+    DELIVERED: 3,
+    CANCELED: 4
+} as const;
+export type Status = typeof Status[keyof typeof Status];
+
+export const PaymentType = {
+    CASH: 1,
+    CARD: 2,
+    DEBIT: 3,
+    CREDIT: 4,
+    BANK_TRANSFER: 5
+} as const;
+export type PaymentType = typeof PaymentType[keyof typeof PaymentType];
+
+export interface Bill {
+    id_key: number;
+    bill_number: string;
+    date: string;
+    total: number;
+    payment_type: PaymentType;
+    client_id: number;
+    discount?: number;
 }
 
-export interface Product extends BaseEntity {
-  name: string;
-  price: number;
-  stock: number;
-  category_id: number;
-  category?: Category;
+export interface Order {
+    id_key: number;
+    date: string;
+    total: number;
+    delivery_method: DeliveryMethod;
+    status: Status;
+    client_id: number;
+    bill_id: number;
 }
 
-export interface Client extends BaseEntity {
-  name: string;
-  lastname: string;
-  email: string;
-  telephone?: string;
-  addresses?: Address[];
+export interface OrderDetail {
+    id_key: number;
+    quantity: number;
+    price?: number;
+    order_id: number;
+    product_id: number;
 }
 
-export interface Address extends BaseEntity {
-  street: string;
-  number: string;
-  city: string;
-  client_id: number;
-}
-
-export interface Bill extends BaseEntity {
-  bill_number: string;
-  discount?: number;
-  date: string;
-  total: number;
-  payment_type: PaymentType;
-  client_id: number;
-  client?: Client;
-}
-
-export interface Order extends BaseEntity {
-  date: string;
-  total: number;
-  delivery_method: DeliveryMethod;
-  status: Status;
-  client_id: number;
-  bill_id: number;
-}
-
-export interface Review extends BaseEntity {
-  rating: number;
-  comment?: string;
-  product_id: number;
-}
-
-export interface OrderDetail extends BaseEntity {
-  quantity: number;
-  price?: number;
-  order_id: number;
-  product_id: number;
-  product?: Product;
+export interface Review {
+    id_key: number;
+    rating: number;
+    comment: string;
+    product_id: number;
 }

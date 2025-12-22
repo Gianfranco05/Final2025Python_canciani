@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { DataTable } from '../components/DataTable';
-import { Modal } from '../components/Modal';
-import { FormField } from '../components/FormField';
-import { categoryService } from '../api/services';
-import type { Category } from '../types';
+import { DataTable } from '../../components/DataTable';
+import { Modal } from '../../components/Modal';
+import { FormField } from '../../components/FormField';
+import { categoryService } from '../../api/services';
+import type { Category } from '../../types';
 import { useForm, FormProvider } from 'react-hook-form';
 import { toast } from 'sonner';
 
@@ -65,7 +65,7 @@ export function Categories() {
     const closeModal = () => {
         setIsModalOpen(false);
         setEditingItem(null);
-        reset();
+        reset({});
     };
 
     const onSubmit = (data: Category) => {
@@ -98,6 +98,7 @@ export function Categories() {
                 onCreate={openCreateModal}
                 onEdit={openEditModal}
                 onDelete={handleDelete}
+                keyField="id_key"
             />
 
             <Modal

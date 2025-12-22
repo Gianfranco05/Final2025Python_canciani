@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { DataTable } from '../components/DataTable';
-import { Modal } from '../components/Modal';
-import { FormField } from '../components/FormField';
-import { billService, clientService } from '../api/services';
-import { type Bill, PaymentType } from '../types';
+import { DataTable } from '../../components/DataTable';
+import { Modal } from '../../components/Modal';
+import { FormField } from '../../components/FormField';
+import { billService, clientService } from '../../api/services';
+import { type Bill, PaymentType } from '../../types';
 import { useForm, FormProvider } from 'react-hook-form';
 import { toast } from 'sonner';
 
@@ -57,27 +57,39 @@ export function Bills() {
 
     const openCreateModal = () => {
         setEditingItem(null);
-        reset({ bill_number: '', discount: 0, date: new Date().toISOString(), total: 0, payment_type: PaymentType.CASH, client_id: undefined });
+        reset({
+            bill_number: '',
+            discount: 0,
+            date: new Date().toISOString().slice(0, 16),
+            total: 0,
+            payment_type: PaymentType.CASH,
+            client_id: undefined
+        });
         setIsModalOpen(true);
     };
 
     const openEditModal = (item: Bill) => {
         setEditingItem(item);
-        reset(item);
+        reset({
+            ...item,
+            date: new Date(item.date).toISOString().slice(0, 16)
+        });
         setIsModalOpen(true);
     };
 
     const closeModal = () => {
         setIsModalOpen(false);
         setEditingItem(null);
-        reset();
+        reset({});
     };
 
     const onSubmit = (data: Bill) => {
         data.client_id = Number(data.client_id);
-        data.payment_type = Number(data.payment_type);
+        data.payment_type = Number(data.payment_type) as PaymentType;
         data.total = Number(data.total);
         data.discount = Number(data.discount);
+
+        data.date = new Date(data.date).toISOString();
 
         if (editingItem) {
             updateMutation.mutate({ id: editingItem.id_key, data });
@@ -95,10 +107,31 @@ export function Bills() {
     const columns = [
         { header: 'ID', accessorKey: 'id_key' as keyof Bill },
         { header: 'Number', accessorKey: 'bill_number' as keyof Bill },
-        { header: 'Date', accessorKey: 'date' as keyof Bill },
+        {
+            header: 'Date',
+            accessorKey: (item: Bill) => new Date(item.date).toLocaleDateString()
+        },
         { header: 'Total', accessorKey: 'total' as keyof Bill },
-        { header: 'Payment', accessorKey: 'payment_type' as keyof Bill },
-        { header: 'Client ID', accessorKey: 'client_id' as keyof Bill },
+        {
+            header: 'Payment',
+            accessorKey: (item: Bill) => {
+                const paymentMap = {
+                    [PaymentType.CASH]: 'Cash',
+                    [PaymentType.CARD]: 'Card',
+                    [PaymentType.DEBIT]: 'Debit',
+                    [PaymentType.CREDIT]: 'Credit',
+                    [PaymentType.BANK_TRANSFER]: 'Transfer'
+                };
+                return paymentMap[item.payment_type] || item.payment_type;
+            }
+        },
+        {
+            header: 'Client',
+            accessorKey: (item: Bill) => {
+                const client = clients.find(c => c.id_key === item.client_id);
+                return client ? `${client.name} ${client.lastname}` : item.client_id;
+            }
+        },
     ];
 
     if (isLoadingBills || isLoadingClients) return <div>Loading...</div>;
@@ -122,6 +155,7 @@ export function Bills() {
                 onCreate={openCreateModal}
                 onEdit={openEditModal}
                 onDelete={handleDelete}
+                keyField="id_key"
             />
 
             <Modal
@@ -140,6 +174,7 @@ export function Bills() {
                             name="date"
                             label="Date"
                             type="datetime-local"
+                            rules={{ required: 'Date is required' }}
                         />
                          <FormField
                             name="total"

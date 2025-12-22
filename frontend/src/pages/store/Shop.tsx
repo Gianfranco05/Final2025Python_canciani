@@ -40,7 +40,7 @@ export function Shop() {
                             >
                                 <option value="">All Categories</option>
                                 {categories.map(category => (
-                                    <option key={category.id_key || category.id} value={category.id_key || category.id}>
+                                    <option key={category.id_key} value={category.id_key}>
                                         {category.name}
                                     </option>
                                 ))}
@@ -51,7 +51,7 @@ export function Shop() {
 
                 <div className="grid grid-cols-1 gap-y-10 sm:grid-cols-2 gap-x-6 lg:grid-cols-3 xl:grid-cols-4 xl:gap-x-8">
                     {filteredProducts.map((product) => (
-                        <div key={product.id_key || product.id} className="group relative border rounded-lg p-4 shadow-sm hover:shadow-md transition-shadow">
+                        <div key={product.id_key} className="group relative border rounded-lg p-4 shadow-sm hover:shadow-md transition-shadow">
                             <div className="aspect-w-1 aspect-h-1 w-full overflow-hidden rounded-lg bg-gray-200 xl:aspect-w-7 xl:aspect-h-8">
                                 <div className="h-full w-full flex items-center justify-center bg-gray-100 text-gray-400 font-bold text-4xl">
                                     {product.name.charAt(0)}
@@ -60,12 +60,12 @@ export function Shop() {
                             <div className="mt-4 flex justify-between">
                                 <div>
                                     <h3 className="text-sm text-gray-700">
-                                        <Link to={`/shop/${product.id_key || product.id}`}>
+                                        <Link to={`/shop/${product.id_key}`}>
                                             <span aria-hidden="true" className="absolute inset-0" />
                                             {product.name}
                                         </Link>
                                     </h3>
-                                    <p className="mt-1 text-sm text-gray-500">{categories.find(c => (c.id_key || c.id) === product.category_id)?.name}</p>
+                                    <p className="mt-1 text-sm text-gray-500">{categories.find(c => c.id_key === product.category_id)?.name}</p>
                                 </div>
                                 <p className="text-sm font-medium text-gray-900">${product.price}</p>
                             </div>
@@ -85,7 +85,7 @@ export function Shop() {
                     ))}
                     {filteredProducts.length === 0 && (
                         <div className="col-span-full text-center text-gray-500 py-10">
-                            No products found in this category.
+                            No products found.
                         </div>
                     )}
                 </div>

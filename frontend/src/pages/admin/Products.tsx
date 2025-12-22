@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { DataTable } from '../components/DataTable';
-import { Modal } from '../components/Modal';
-import { FormField } from '../components/FormField';
-import { productService, categoryService } from '../api/services';
-import type { Product } from '../types';
+import { DataTable } from '../../components/DataTable';
+import { Modal } from '../../components/Modal';
+import { FormField } from '../../components/FormField';
+import { productService, categoryService } from '../../api/services';
+import type { Product } from '../../types';
 import { useForm, FormProvider } from 'react-hook-form';
 import { toast } from 'sonner';
 
@@ -63,6 +63,7 @@ export function Products() {
 
     const openEditModal = (item: Product) => {
         setEditingItem(item);
+        // Important: Reset form with item data for editing
         reset(item);
         setIsModalOpen(true);
     };
@@ -70,19 +71,22 @@ export function Products() {
     const closeModal = () => {
         setIsModalOpen(false);
         setEditingItem(null);
-        reset();
+        reset({});
     };
 
     const onSubmit = (data: Product) => {
-        // Ensure numbers are numbers
-        data.price = Number(data.price);
-        data.stock = Number(data.stock);
-        data.category_id = Number(data.category_id);
+        // Ensure numbers are numbers and construct clean payload
+        const payload = {
+            name: data.name,
+            price: Number(data.price),
+            stock: Number(data.stock),
+            category_id: Number(data.category_id)
+        };
 
         if (editingItem) {
-            updateMutation.mutate({ id: editingItem.id_key, data });
+            updateMutation.mutate({ id: editingItem.id_key, data: payload });
         } else {
-            createMutation.mutate(data);
+            createMutation.mutate(payload as any);
         }
     };
 
@@ -97,7 +101,10 @@ export function Products() {
         { header: 'Name', accessorKey: 'name' as keyof Product },
         { header: 'Price', accessorKey: 'price' as keyof Product },
         { header: 'Stock', accessorKey: 'stock' as keyof Product },
-        { header: 'Category ID', accessorKey: 'category_id' as keyof Product },
+        {
+            header: 'Category',
+            accessorKey: (item: Product) => categories.find(c => c.id_key === item.category_id)?.name || item.category_id
+        },
     ];
 
     if (isLoadingProducts || isLoadingCategories) return <div>Loading...</div>;
@@ -113,6 +120,7 @@ export function Products() {
                 onCreate={openCreateModal}
                 onEdit={openEditModal}
                 onDelete={handleDelete}
+                keyField="id_key"
             />
 
             <Modal

@@ -16,7 +16,6 @@ export function ProductDetail() {
     const queryClient = useQueryClient();
     const [quantity, setQuantity] = useState(1);
 
-    // Convert string ID to number
     const productId = Number(id);
 
     const methods = useForm<Review>();
@@ -59,7 +58,7 @@ export function ProductDetail() {
     if (isLoadingProduct) return <div>Loading...</div>;
     if (!product) return <div>Product not found</div>;
 
-    const category = categories.find(c => (c.id_key || c.id) === product.category_id);
+    const category = categories.find(c => c.id_key === product.category_id);
 
     return (
         <div className="bg-white">
@@ -160,7 +159,7 @@ export function ProductDetail() {
                             ) : (
                                 <ul className="space-y-4">
                                     {productReviews.map((review) => (
-                                        <li key={review.id_key || review.id} className="bg-gray-50 p-4 rounded-lg">
+                                        <li key={review.id_key} className="bg-gray-50 p-4 rounded-lg">
                                             <div className="flex items-center mb-2">
                                                  <div className="flex text-yellow-400">
                                                     {[...Array(5)].map((_, i) => (
