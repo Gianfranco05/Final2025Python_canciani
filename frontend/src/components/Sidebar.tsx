@@ -12,14 +12,14 @@ import {
 } from 'lucide-react';
 
 const navigation = [
-  { name: 'Dashboard', href: '/', icon: LayoutDashboard },
-  { name: 'Products', href: '/products', icon: Package },
-  { name: 'Categories', href: '/categories', icon: Tags },
-  { name: 'Clients', href: '/clients', icon: Users },
-  { name: 'Addresses', href: '/addresses', icon: MapPin },
-  { name: 'Orders', href: '/orders', icon: ShoppingCart },
-  { name: 'Bills', href: '/bills', icon: Receipt },
-  { name: 'Reviews', href: '/reviews', icon: Star },
+  { name: 'Dashboard', href: '/admin', icon: LayoutDashboard },
+  { name: 'Products', href: '/admin/products', icon: Package },
+  { name: 'Categories', href: '/admin/categories', icon: Tags },
+  { name: 'Clients', href: '/admin/clients', icon: Users },
+  { name: 'Addresses', href: '/admin/addresses', icon: MapPin },
+  { name: 'Orders', href: '/admin/orders', icon: ShoppingCart },
+  { name: 'Bills', href: '/admin/bills', icon: Receipt },
+  { name: 'Reviews', href: '/admin/reviews', icon: Star },
 ];
 
 export function Sidebar() {
