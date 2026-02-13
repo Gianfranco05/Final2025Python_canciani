@@ -23,31 +23,13 @@ logger = logging.getLogger(__name__)
 env_path = os.path.join(os.path.dirname(__file__), '../.env')
 load_dotenv(env_path)
 
-# Database configuration with defaults
-POSTGRES_HOST = os.getenv('POSTGRES_HOST', 'localhost')
-POSTGRES_PORT = os.getenv('POSTGRES_PORT', '5432')
-POSTGRES_DB = os.getenv('POSTGRES_DB', 'postgres')
-POSTGRES_USER = os.getenv('POSTGRES_USER', 'postgres')
-POSTGRES_PASSWORD = os.getenv('POSTGRES_PASSWORD', 'postgres')
+# Database configuration
+DATABASE_URI = 'sqlite:///./ecommerce.db'
 
-# High-performance connection pool configuration
-# For 400 concurrent requests with 4 workers: 400/4 = 100 connections per worker
-# Pool size + max_overflow should handle peak load
-POOL_SIZE = int(os.getenv('DB_POOL_SIZE', '50'))  # Base pool size per worker
-MAX_OVERFLOW = int(os.getenv('DB_MAX_OVERFLOW', '100'))  # Additional connections during peak
-POOL_TIMEOUT = int(os.getenv('DB_POOL_TIMEOUT', '10'))  # Wait time for connection (reduced for production)
-POOL_RECYCLE = int(os.getenv('DB_POOL_RECYCLE', '3600'))  # Recycle connections after 1 hour
-
-DATABASE_URI = f'postgresql://{POSTGRES_USER}:{POSTGRES_PASSWORD}@{POSTGRES_HOST}:{POSTGRES_PORT}/{POSTGRES_DB}'
-
-# Create engine with optimized connection pooling for high concurrency
+# Create engine for SQLite
 engine = create_engine(
     DATABASE_URI,
-    pool_pre_ping=True,  # Verify connections before using (prevents stale connections)
-    pool_size=POOL_SIZE,  # Minimum number of connections in pool
-    max_overflow=MAX_OVERFLOW,  # Additional connections beyond pool_size
-    pool_timeout=POOL_TIMEOUT,  # Seconds to wait before giving up on connection
-    pool_recycle=POOL_RECYCLE,  # Recycle connections to prevent stale connections
+    connect_args={"check_same_thread": False},  # Needed for SQLite
     echo=False,  # Disable SQL logging in production for performance
     future=True,  # Use SQLAlchemy 2.0 style
 )
